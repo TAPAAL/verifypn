@@ -408,6 +408,9 @@ void PNMLParser::collectColorsInTuple(rapidxml::xml_node<>* element,
 }
 
 GuardExpression_ptr PNMLParser::parseGuardExpression(rapidxml::xml_node<>* element, bool notFlag) {
+    if (element == nullptr) {
+        throw base_error("Illegal guard: missing operand.");
+    }
     if (strcmp(element->name(), "not") == 0) {
         return parseGuardExpression(element->first_node(), !notFlag);
     }
@@ -415,6 +418,9 @@ GuardExpression_ptr PNMLParser::parseGuardExpression(rapidxml::xml_node<>* eleme
         return parseGuardExpression(element->first_node(), notFlag);
     } else if (strcmp(element->name(), "and") == 0) {
         auto left = element->first_node();
+        if (left == nullptr) {
+            throw base_error("Illegal guard: 'and' has no operands.");
+        }
         auto right = left->next_sibling();
         if (right == nullptr)
             return parseGuardExpression(left, notFlag);
@@ -433,6 +439,9 @@ GuardExpression_ptr PNMLParser::parseGuardExpression(rapidxml::xml_node<>* eleme
         }
     } else if (strcmp(element->name(), "or") == 0) {
         auto left = element->first_node();
+        if (left == nullptr) {
+            throw base_error("Illegal guard: 'or' has no operands.");
+        }
         auto right = left->next_sibling();
         //There must only be one constituent
         if (right == nullptr) {
@@ -455,7 +464,10 @@ GuardExpression_ptr PNMLParser::parseGuardExpression(rapidxml::xml_node<>* eleme
     else
     {
         auto left = element->first_node();
-        auto right = left->next_sibling();
+        auto right = left == nullptr ? nullptr : left->next_sibling();
+        if (right == nullptr) {
+            throw base_error("Could not parse '", element->name(), "' as a guard expression");
+        }
         const auto* leftType = inferGuardColorType(left);
         const auto* rightType = inferGuardColorType(right);
         if (leftType == nullptr && rightType == nullptr) {
