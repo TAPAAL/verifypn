@@ -92,6 +92,11 @@ namespace PetriEngine::ExplicitColored {
         {
             builder.addColorType(colorType->getName(), colorType);
         }
+        // Places may have colour types that no variable uses; PnmlWriter needs them too
+        for (const auto& [placeName, place] : explicitCpnBuilder.getPlaceIndices()) {
+            const auto colorType = explicitCpnBuilder.getPlaceUnderlyingColorType(place);
+            builder.addColorType(colorType->getName(), colorType);
+        }
 
         for (const auto& [place_id, traceTokens] : traceStep.marking) {
             const auto place = explicitCpnBuilder.getPlaceIndices().find(place_id)->second;
