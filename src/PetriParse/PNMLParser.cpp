@@ -408,23 +408,40 @@ void PNMLParser::collectColorsInTuple(rapidxml::xml_node<>* element,
 }
 
 GuardExpression_ptr PNMLParser::parseGuardExpression(rapidxml::xml_node<>* element, bool notFlag) {
+    if (element == nullptr) {
+        throw base_error("Illegal guard: missing operand.");
+    }
     if (strcmp(element->name(), "not") == 0) {
-        return parseGuardExpression(element->first_node(), true);
+        return parseGuardExpression(element->first_node(), !notFlag);
     }
     else if (strcmp(element->name(), "subterm") == 0 || strcmp(element->name(), "structure") == 0) {
         return parseGuardExpression(element->first_node(), notFlag);
     } else if (strcmp(element->name(), "and") == 0) {
         auto left = element->first_node();
+        if (left == nullptr) {
+            throw base_error("Illegal guard: 'and' has no operands.");
+        }
         auto right = left->next_sibling();
         if (right == nullptr)
             return parseGuardExpression(left, notFlag);
         if (notFlag) {
-            return std::make_shared<OrExpression>(parseGuardExpression(left, true), parseGuardExpression(right, true));
+            auto parentOr = std::make_shared<OrExpression>(parseGuardExpression(left, true), parseGuardExpression(right, true));
+            for (auto it = right->next_sibling(); it; it = it->next_sibling()) {
+                parentOr = std::make_shared<OrExpression>(parentOr, parseGuardExpression(it, true));
+            }
+            return parentOr;
         } else {
-            return std::make_shared<AndExpression>(parseGuardExpression(left, false), parseGuardExpression(right, false));
+            auto parentAnd = std::make_shared<AndExpression>(parseGuardExpression(left, false), parseGuardExpression(right, false));
+            for (auto it = right->next_sibling(); it; it = it->next_sibling()) {
+                parentAnd = std::make_shared<AndExpression>(parentAnd, parseGuardExpression(it, false));
+            }
+            return parentAnd;
         }
     } else if (strcmp(element->name(), "or") == 0) {
         auto left = element->first_node();
+        if (left == nullptr) {
+            throw base_error("Illegal guard: 'or' has no operands.");
+        }
         auto right = left->next_sibling();
         //There must only be one constituent
         if (right == nullptr) {
@@ -447,7 +464,10 @@ GuardExpression_ptr PNMLParser::parseGuardExpression(rapidxml::xml_node<>* eleme
     else
     {
         auto left = element->first_node();
-        auto right = left->next_sibling();
+        auto right = left == nullptr ? nullptr : left->next_sibling();
+        if (right == nullptr) {
+            throw base_error("Could not parse '", element->name(), "' as a guard expression");
+        }
         const auto* leftType = inferGuardColorType(left);
         const auto* rightType = inferGuardColorType(right);
         if (leftType == nullptr && rightType == nullptr) {
@@ -535,6 +555,9 @@ const ColorType* PNMLParser::inferGuardColorType(rapidxml::xml_node<>* element) 
 
 std::vector<ColorExpression_ptr> PNMLParser::parseColorExpression(rapidxml::xml_node<>* element,
     const ColorType* type, bool resolveNamedFromType) {
+    if (element == nullptr) {
+        throw base_error("Illegal color expression: missing operand.");
+    }
     if (strcmp(element->name(), "dotconstant") == 0) {
         return {std::make_shared<DotConstantExpression>()};
     } else if (strcmp(element->name(), "variable") == 0) {
