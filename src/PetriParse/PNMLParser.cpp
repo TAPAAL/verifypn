@@ -555,6 +555,9 @@ const ColorType* PNMLParser::inferGuardColorType(rapidxml::xml_node<>* element) 
 
 std::vector<ColorExpression_ptr> PNMLParser::parseColorExpression(rapidxml::xml_node<>* element,
     const ColorType* type, bool resolveNamedFromType) {
+    if (element == nullptr) {
+        throw base_error("Illegal color expression: missing operand.");
+    }
     if (strcmp(element->name(), "dotconstant") == 0) {
         return {std::make_shared<DotConstantExpression>()};
     } else if (strcmp(element->name(), "variable") == 0) {
