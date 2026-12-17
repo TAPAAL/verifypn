@@ -153,9 +153,14 @@ void PNMLParser::parseDeclarations(rapidxml::xml_node<>* element) {
         if (strcmp(it->name(), "namedsort") == 0) {
             parseNamedSort(it);
         } else if (strcmp(it->name(), "variabledecl") == 0) {
+            const ColorType* type = parseUserSort(it);
+            if (type != nullptr && type->isProduct()) {
+                throw base_error("Variable ", it->first_attribute("id")->value(), " is declared with the product type ",
+                                 type->getName(), ". Variables of product types are not supported, use a tuple of variables instead");
+            }
             auto var = new Variable {
                 it->first_attribute("id")->value(),
-                parseUserSort(it)
+                type
             };
             variables[it->first_attribute("id")->value()] = var;
             builder->addVariable(var);
