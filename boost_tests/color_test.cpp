@@ -153,6 +153,23 @@ BOOST_AUTO_TEST_CASE(GuardRejectsUnknownVariables) {
     BOOST_CHECK_THROW(parseGuard(comparison("eq", variable("missing"), variable("x")), strings), base_error);
 }
 
+BOOST_AUTO_TEST_CASE(ProductTypedVariablesAreRejected) {
+    auto parse = [](const std::string& variableType) {
+        std::stringstream model;
+        model << R"(<pnml><net id="net" type="http://www.pnml.org/version-2009/grammar/symmetricnet">
+<declaration><structure><declarations>
+<namedsort id="A" name="A"><finiteintrange start="0" end="2"/></namedsort>
+<namedsort id="P" name="P"><productsort><usersort declaration="A"/><usersort declaration="A"/></productsort></namedsort>
+<variabledecl id="x" name="x"><usersort declaration=")" << variableType << R"("/></variabledecl>
+</declarations></structure></declaration><page id="page"/></net></pnml>)";
+        shared_string_set strings;
+        ColoredPetriNetBuilder builder(strings);
+        builder.parse_model(model);
+    };
+    BOOST_REQUIRE_NO_THROW(parse("A"));
+    BOOST_REQUIRE_THROW(parse("P"), base_error);
+}
+
 BOOST_AUTO_TEST_CASE(InitialMarkingMismatch, * utf::timeout(10)) {
 
     std::string model("/models/color_mismatch.pnml");
