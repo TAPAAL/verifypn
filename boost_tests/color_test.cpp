@@ -591,3 +591,32 @@ BOOST_AUTO_TEST_CASE(SubtractionErrorUnfoldingNonEmptyMarking, * utf::timeout(2)
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// Launchpad bug #2193245: a variable occurring at several positions of one tuple
+// on an arc (e.g. 1'(a, a)) must make those positions diagonal in the partition.
+BOOST_AUTO_TEST_CASE(PartitioningRepeatedVariableInTuple, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_repeated_variable_in_tuple.pnml",
+        "/models/partitioning_repeated_variable_in_tuple.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with the repeated variable at non-adjacent positions of a 3-tuple: 1'(a, b, a).
+BOOST_AUTO_TEST_CASE(PartitioningRepeatedVariableInTriple, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_repeated_variable_in_triple.pnml",
+        "/models/partitioning_repeated_variable_in_triple.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, on a place fed by 1'(a, b) and read by 1'(x, x): the diagonal positions
+// must also propagate back through the producing transition.
+BOOST_AUTO_TEST_CASE(PartitioningRepeatedVariableDownstreamPlace, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_repeated_variable_downstream_place.pnml",
+        "/models/partitioning_repeated_variable_downstream_place.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}

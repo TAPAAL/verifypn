@@ -138,31 +138,26 @@ namespace PetriEngine {
             handleTransition(transition, postPlaceId, postArc);
         }
 
-        //Check if a variable appears more than once on the output arc
-        //If the place is does not have a product colortype mark the whole place as diagonal, otherwise only the positions
+        //Check if a variable appears more than once on the arc, either in several terms
+        //(e.g. 1'(a,b) + 1'(a,c)) or at several positions of one tuple (e.g. 1'(a,a))
+        //If the place does not have a product colortype mark the whole place as diagonal, otherwise only the positions
         void PartitionBuilder::checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc){
             for(const auto &varModMap : varModifierMap){
-                if(varModMap.second.size() > 1){
-                    uint32_t actualSize = 0;
-                    std::vector<uint32_t> positions;
-                    for(const auto &map : varModMap.second){
-                        if(!map.empty()){
-                            for(auto position : map){
-                                positions.push_back(position.first);
-                            }
-                            actualSize++;
-                        }
+                std::vector<uint32_t> positions;
+                for(const auto &map : varModMap.second){
+                    for(auto position : map){
+                        positions.push_back(position.first);
                     }
-                    if(actualSize > 1) {
-                        diagonalVars.insert(varModMap.first);
-                        if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
-                            _partition[placeId].setDiagonal(true);
-                        } else {
-                            for(auto pos : positions){
-                                if(!_partition[placeId].getDiagonalTuplePositions()[pos]){
-                                    if(inputArc) addToQueue(placeId);
-                                    _partition[placeId].setDiagonalTuplePosition(pos,true);
-                                }
+                }
+                if(positions.size() > 1) {
+                    diagonalVars.insert(varModMap.first);
+                    if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
+                        _partition[placeId].setDiagonal(true);
+                    } else {
+                        for(auto pos : positions){
+                            if(!_partition[placeId].getDiagonalTuplePositions()[pos]){
+                                if(inputArc) addToQueue(placeId);
+                                _partition[placeId].setDiagonalTuplePosition(pos,true);
                             }
                         }
                     }
