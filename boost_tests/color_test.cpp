@@ -650,3 +650,52 @@ BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInhibitedPlace, * utf::timeout(2)
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// A variable after a constant term (e.g. b in 1'S + 1'b) must be matched against its own
+// term, and not against the constant.
+BOOST_AUTO_TEST_CASE(ConstantTermBeforeVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/constant_term_before_variable.pnml",
+        "/models/constant_term_before_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same bug on an output arc (1'S + 1'a) when partitioning is enabled.
+BOOST_AUTO_TEST_CASE(ConstantTermBeforeOutputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/constant_term_before_output_variable.pnml",
+        "/models/constant_term_before_output_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same bug on an output arc with a constant term on both sides of the variable. This read
+// out of bounds, so the answer varied between runs.
+BOOST_AUTO_TEST_CASE(ConstantTermBeforeVariableOutput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/constant_term_before_variable_output.pnml",
+        "/models/constant_term_before_variable_output.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A variable that only occurs in the subtracted term of an arc is not restricted by the
+// tokens in the place.
+BOOST_AUTO_TEST_CASE(VariableInSubtractedTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/variable_in_subtracted_term.pnml",
+        "/models/variable_in_subtracted_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// The terms must be numbered in the same way in all visitors when a subtraction is nested in
+// a sum, here b in (2'a - 1'a) + (2'E + 1'b).
+BOOST_AUTO_TEST_CASE(NestedSubtractionBeforeVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/nested_subtraction_before_variable.pnml",
+        "/models/nested_subtraction_before_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}

@@ -29,7 +29,7 @@
 #ifndef VARIABLESVISITOR_H
 #define VARIABLESVISITOR_H
 
-#include <stack>
+#include <algorithm>
 
 #include "Expressions.h"
 #include "Colors.h"
@@ -40,6 +40,9 @@ namespace PetriEngine {
         class VariableVisitor : public ColorExpressionVisitor {
             uint32_t _index = 0;
             uint32_t _tupleIndex = 0;
+            uint32_t _term = 0; // the arc term being visited
+            uint32_t _terms = 0; // number of arc terms seen so far
+            std::vector<const ArcExpression*> _subtracted; // visited last, so that added terms are numbered as in ArcIntervalVisitor
             std::set<const Colored::Variable*>& _variables;
             std::unordered_map<uint32_t, std::vector<const Colored::ColorExpression*>>& _tuples;
             PositionVariableMap& _varPositions;
@@ -65,23 +68,9 @@ namespace PetriEngine {
                 if(_tupleIndex > 0){
                     _tuples[_tupleIndex].emplace_back(e);
                 }
-                if(_varModifiers.count(e->variable()) == 0){
-                    std::vector<std::unordered_map<uint32_t, int32_t>> newVec;
-
-                    for(auto pair : _varModifiers){
-                        for(uint32_t i = 0; i < pair.second.size()-1; i++){
-                            std::unordered_map<uint32_t, int32_t> emptyMap;
-                            newVec.push_back(emptyMap);
-                        }
-                        break;
-                    }
-                    std::unordered_map<uint32_t, int32_t> newMap;
-                    newMap[_index] = 0;
-                    newVec.push_back(newMap);
-                    _varModifiers[e->variable()] = newVec;
-                } else {
-                    _varModifiers[e->variable()].back()[_index] = 0;
-                }
+                auto& modifiers = _varModifiers[e->variable()];
+                if(modifiers.size() <= _term) modifiers.resize(_term + 1);
+                modifiers[_term][_index] = 0;
             }
 
             virtual void accept(const UserOperatorExpression* e)
@@ -101,7 +90,8 @@ namespace PetriEngine {
                 auto indexBefore = _index;
                 e->child()->visit(*this);
                 for(auto& varModifierPair : _varModifiers){
-                    for(auto& idModPair : varModifierPair.second.back()){
+                    if(varModifierPair.second.size() <= _term) continue;
+                    for(auto& idModPair : varModifierPair.second[_term]){
                         if(idModPair.first <= _index && idModPair.first >= indexBefore){
                             --idModPair.second;
                         }
@@ -119,7 +109,8 @@ namespace PetriEngine {
                 auto indexBefore = _index;
                 e->child()->visit(*this);
                 for(auto& varModifierPair : _varModifiers){
-                    for(auto& idModPair : varModifierPair.second.back()){
+                    if(varModifierPair.second.size() <= _term) continue;
+                    for(auto& idModPair : varModifierPair.second[_term]){
                         if(idModPair.first <= _index && idModPair.first >= indexBefore){
                             ++idModPair.second;
                         }
@@ -197,6 +188,7 @@ namespace PetriEngine {
 
             virtual void accept(const NumberOfExpression* no)
             {
+                _term = _terms++;
                 //TODO: can there be more than one element in a number of expression?
                 for(auto& e : *no)
                 {
@@ -208,47 +200,16 @@ namespace PetriEngine {
             virtual void accept(const AddExpression* add)
             {
                 for (const auto& elem : *add) {
-                    for (auto& pair : _varModifiers) {
-                        pair.second.emplace_back();
-                    }
-                    
-                    _index = 0;
                     elem->visit(*this);
-                }
-
-                if (add->back()->is_number_of()) {
-                    const auto& numberOfExpr = std::static_pointer_cast<const NumberOfExpression>(add->back());
-                    if (is_last_variable_expr(*numberOfExpr->back())) {
-                        for (auto& pair : _varModifiers) {
-                            pair.second.emplace_back();
-                        }
-                    }
                 }
             }
 
             virtual void accept(const SubtractExpression* sub)
             {
-                for (auto& pair : _varModifiers) {
-                    pair.second.emplace_back();
-                }
-                _index = 0;
                 (*sub)[0]->visit(*this);
                 //We ignore the restrictions imposed by the subtraction for now
                 if(_include_subtracts){
-                    for (auto& pair : _varModifiers) {
-                        pair.second.emplace_back();
-                    }
-                    _index = 0;
-                    (*sub)[1]->visit(*this);
-
-                    if ((*sub)[1]->is_number_of()) {
-                        const auto& numberOfExpr = std::static_pointer_cast<const NumberOfExpression>((*sub)[1]);
-                        if (is_last_variable_expr(*numberOfExpr->back())) {
-                            for (auto& pair : _varModifiers) {
-                                pair.second.emplace_back();
-                            }
-                        }
-                    }
+                    _subtracted.push_back((*sub)[1].get());
                 }
             }
 
@@ -261,6 +222,11 @@ namespace PetriEngine {
             static inline void get_variables(Expression& e, std::set<const Colored::Variable*>& variables, PositionVariableMap& varPositions, VariableModifierMap& varModifierMap, std::unordered_map<uint32_t, std::vector<const Colored::ColorExpression*>>& tuples, bool includeSubtracts) {
                 VariableVisitor v(variables, varPositions, varModifierMap, tuples, includeSubtracts);
                 e.visit(v);
+                for(size_t i = 0; i < v._subtracted.size(); ++i) v._subtracted[i]->visit(v);
+                // every variable has one entry per term, empty where it does not occur
+                for(auto& pair : varModifierMap) {
+                    pair.second.resize(std::max(v._terms, 1u));
+                }
             }
 
             static inline void get_variables(Expression& e, std::set<const Colored::Variable*>& variables, PositionVariableMap& varPositions, VariableModifierMap& varModifierMap, bool includeSubtracts) {
@@ -287,32 +253,6 @@ namespace PetriEngine {
                 VariableModifierMap varModifierMap;
 
                 get_variables(e, variables, varPositions, varModifierMap, tuples, true);
-            }
-
-        private:
-            bool is_last_variable_expr(const ColorExpression& expr) const {
-                std::stack<const ColorExpression*> stack;
-                stack.push(&expr);
-
-                while (!stack.empty()) {
-                    const auto* currentExpr = stack.top();
-                    stack.pop();
-
-                    if (currentExpr->is_variable()) {
-                        return true;
-                    } else if (currentExpr->is_predecessor()) {
-                        stack.push(static_cast<const PredecessorExpression*>(currentExpr)->child().get());
-                    } else if (currentExpr->is_successor()) {
-                        stack.push(static_cast<const SuccessorExpression*>(currentExpr)->child().get());
-                    } else if (currentExpr->is_tuple()) {
-                        const auto* tupleExpr = static_cast<const TupleExpression*>(currentExpr);
-                        for (const auto& tupleElem : *tupleExpr) {
-                            stack.push(tupleElem.get());
-                        }
-                    }
-                }
-
-                return false;
             }
         };
     }
