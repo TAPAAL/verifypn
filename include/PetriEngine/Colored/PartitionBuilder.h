@@ -65,16 +65,18 @@ namespace PetriEngine {
                 bool checkTupleDiagonal(uint32_t placeId);
                 bool checkDiagonal(uint32_t placeId);
 
-                void handleInArcs(const Transition &transition, std::set<const Colored::Variable*> &diagonalVars, const PositionVariableMap &varPositionMap, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps, uint32_t postPlaceId);
+                void handleInArcs(const Transition &transition, std::set<const Colored::Variable*> &diagonalVars, const VariableModifierMap &postVarModifierMap, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps, uint32_t postPlaceId);
 
                 void applyNewIntervals(const Arc &inArc, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps);
 
                 void checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc);
 
-                void checkVarOnInputArcs(const std::unordered_map<uint32_t,PositionVariableMap> &placeVariableMap, const PositionVariableMap &preVarPositionMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId);
+                void markVarPositions(const VariableModifierMap::mapped_type &varTerms, uint32_t placeId);
 
-                void markSharedVars(const PositionVariableMap &preVarPositionMap, const PositionVariableMap &varPositionMap, uint32_t postPlaceId, uint32_t prePlaceId);
-                void checkVarInGuard(const PositionVariableMap &preVarPositionMap, const std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId);
+                void checkVarOnInputArcs(const std::unordered_map<uint32_t,VariableModifierMap> &placeVariableMap, const VariableModifierMap &preVarModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId);
+
+                void markSharedVars(const VariableModifierMap &preVarModifierMap, const VariableModifierMap &postVarModifierMap, uint32_t postPlaceId, uint32_t prePlaceId);
+                void checkVarInGuard(const VariableModifierMap &preVarModifierMap, const std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId);
 
                 std::vector<VariableIntervalMap> prepareVariables(
                             const VariableModifierMap &varModifierMap,
