@@ -699,3 +699,76 @@ BOOST_AUTO_TEST_CASE(NestedSubtractionBeforeVariable, * utf::timeout(2)) {
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// A variable that only occurs on an output arc, here b in (S, b), must get the colors of its own
+// tuple position.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable.pnml",
+        "/models/unbound_output_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same bug with several variables in the same position. This read out of bounds.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariablesInSum, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variables_in_sum.pnml",
+        "/models/unbound_output_variables_in_sum.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// The colors of an equivalence class are not interchangeable in a subtraction, here b in 1'b - 1'W.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableInSubtraction, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_in_subtraction.pnml",
+        "/models/unbound_output_variable_in_subtraction.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A subtraction inside a sum, here 1'a + (1'W - 1'b), may need fewer colors than its terms contain.
+BOOST_AUTO_TEST_CASE(NestedSubtractionInputArc, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/nested_subtraction_input_arc.pnml",
+        "/models/nested_subtraction_input_arc.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// An unbound variable that also occurs on an inhibitor arc needs all colors.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableInhibitor, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_inhibitor.pnml",
+        "/models/unbound_output_variable_inhibitor.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// An unbound variable on two output arcs must suit the equivalence classes of both places.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableOnTwoArcs, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_on_two_arcs.pnml",
+        "/models/unbound_output_variable_on_two_arcs.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// The successor of a representative color need not be a representative color.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableSuccessor, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_successor.pnml",
+        "/models/unbound_output_variable_successor.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// All colors are needed at a diagonal position.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableDiagonal, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_diagonal.pnml",
+        "/models/unbound_output_variable_diagonal.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}

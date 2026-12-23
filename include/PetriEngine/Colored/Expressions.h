@@ -20,6 +20,7 @@
 #ifndef COLORED_EXPRESSIONS_H
 #define COLORED_EXPRESSIONS_H
 
+#include <algorithm>
 #include <string>
 #include <unordered_map>
 #include <set>
@@ -297,6 +298,7 @@ namespace PetriEngine {
             virtual uint32_t weight() const = 0;
             virtual bool is_single_color() const = 0;
             virtual bool is_number_of() const { return false; }
+            // true if the expression is or contains a subtraction
             virtual bool is_subtraction() const { return false; }
         };
 
@@ -411,6 +413,10 @@ namespace PetriEngine {
                 return _constituents.back();
             }
 
+            bool is_subtraction() const override {
+                return std::any_of(_constituents.begin(), _constituents.end(), [](const auto& expr) { return expr->is_subtraction(); });
+            }
+
             AddExpression(std::vector<ArcExpression_ptr> &&constituents)
                     : _constituents(std::move(constituents)) {}
 
@@ -469,6 +475,8 @@ namespace PetriEngine {
             const ArcExpression_ptr& child() const {
                 return _expr;
             }
+
+            bool is_subtraction() const override { return _expr->is_subtraction(); }
 
             ScalarProductExpression(ArcExpression_ptr&& expr, uint32_t scalar)
                     : _scalar(std::move(scalar)), _expr(expr) {}
