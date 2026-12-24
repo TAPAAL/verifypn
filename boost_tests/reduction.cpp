@@ -161,6 +161,11 @@ BOOST_AUTO_TEST_CASE(ruleBLimitedConsumer, * utf::timeout(60)) {
     check_rule_b("rule_B_limited_consumer");
 }
 
+// T must be able to empty A before there is a token in R, because A inhibits the transition that adds it
+BOOST_AUTO_TEST_CASE(ruleBInhibitor, * utf::timeout(60)) {
+    check_rule_b("rule_B_inhibitor");
+}
+
 // Reduce with a single rule, and count how often the transition is fired by the initial tokens and after T
 static std::pair<size_t, size_t> trace_firings(const std::string& model, uint32_t rule, const std::string& transition) {
     const std::set<size_t> qnums{0};

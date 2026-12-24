@@ -518,8 +518,9 @@ namespace PetriEngine {
 
                 bool ok = true;
                 if(in.pre.size() > 1)
+                    // the producer has to wait for the other inputs, so its tokens stay longer
                     for(const Arc& arc : out.pre)
-                        ok &= placeInQuery[arc.place] == 0;
+                        ok &= placeInQuery[arc.place] == 0 && !parent->_places[arc.place].inhib;
                 if(!ok)
                     continue;
 
