@@ -2681,7 +2681,8 @@ namespace PetriEngine {
                 // S10, S11
                 if (atomic_viable && !kIsAlwaysOne[n]) {
                     // S11
-                    if (consumer.pre.size() != 1){
+                    // The tokens left by a partly used batch are not combined with other consumers
+                    if (consumer.pre.size() != 1 || originalConsumers.size() != 1){
                         continue;
                     }
                     // S10

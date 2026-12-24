@@ -193,3 +193,8 @@ BOOST_AUTO_TEST_CASE(ruleSTwoProducers, * utf::timeout(60)) {
 BOOST_AUTO_TEST_CASE(ruleSPartialBatch, * utf::timeout(60)) {
     check_rule_s("rule_S_partial_batch");
 }
+
+// Two consumers may share the tokens of one batch
+BOOST_AUTO_TEST_CASE(ruleSSharedBatch, * utf::timeout(60)) {
+    check_rule_s("rule_S_shared_batch");
+}
