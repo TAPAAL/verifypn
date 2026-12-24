@@ -124,6 +124,55 @@ BOOST_AUTO_TEST_CASE(ruleD3, * utf::timeout(60)) {
     }
 }
 
+// Tokens that are not enough to fire the consumer must stay when only some producers are removed
+BOOST_AUTO_TEST_CASE(ruleBRemainingTokens, * utf::timeout(60)) {
+    for(int rmode : {0, 1, 3})
+    {
+        const std::set<size_t> qnums{0};
+        std::vector<Reachability::ResultPrinter::Result> results{
+            Reachability::ResultPrinter::Unknown};
+        auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/rule_B_remaining_tokens.pnml",
+            "/models/rule_B_remaining_tokens.xml", qnums);
+        std::vector<uint32_t> reds;
+        if(rmode == 3)
+            reds.push_back(1); // rule B
+        std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+        builder.reduce(conditions, results, rmode, false, net.get(), 10, reds);
+        net.reset(builder.makePetriNet(false));
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+
+        CTLResult cres(conditions[0].get());
+        AsCTL v;
+        Visitor::visit(v, conditions[0]);
+        auto p = PetriEngine::PQL::pushNegation(v._ctl_query);
+        BOOST_REQUIRE(CTLSingleSolve(p.get(), net.get(), CTL::CZero, Strategy::BFS, false, cres));
+    }
+}
+
+// The trace must start with every firing of the consumer that uses the initial tokens
+BOOST_AUTO_TEST_CASE(ruleBInitialFirings, * utf::timeout(60)) {
+    const std::set<size_t> qnums{0};
+    std::vector<Reachability::ResultPrinter::Result> results{
+        Reachability::ResultPrinter::Unknown};
+    auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/rule_B_initial_firings.pnml",
+        "/models/rule_B_initial_firings.xml", qnums);
+    std::vector<uint32_t> reds{1}; // rule B
+    std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
+    contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+    builder.saveInitialNet();
+    builder.reduce(conditions, results, 3, true, net.get(), 10, reds);
+
+    std::stringstream trace;
+    builder.getReducer()->initFire(trace, nullptr);
+    const std::string text = trace.str();
+    const std::string firing = "<transition id=\"C\"";
+    size_t firings = 0;
+    for(auto pos = text.find(firing); pos != std::string::npos; pos = text.find(firing, pos + 1))
+        ++firings;
+    BOOST_REQUIRE_EQUAL(2, firings); // four tokens, two for each firing
+}
+
 BOOST_AUTO_TEST_CASE(ruleGFail, * utf::timeout(60)) {
 
     const std::set<size_t> qnums{0};

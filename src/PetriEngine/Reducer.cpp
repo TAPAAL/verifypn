@@ -544,14 +544,15 @@ namespace PetriEngine {
                         _postfire[*toutname].push_back(tinname);
                     }
 
-                    for(size_t i = 0; initm > 0 && i < initm / inArc->weight; ++i )
+                    for(size_t i = 0; i < initm; ++i)
                     {
                         _initfire.push_back(tinname);
                     }
                 }
 
                  // UB1. Remove place p
-                parent->initialMarking[p] = 0;
+                // Keep the tokens that are not enough for a firing, other producers may still add to them
+                parent->initialMarking[p] %= inArc->weight;
                 // We need to remember that when tOut fires, tIn fires just after.
                 // this should fix the trace
 
