@@ -363,12 +363,11 @@ namespace PetriEngine {
                 for(size_t pp : pre.producers)
                 {
                     auto prefire = getTransitionName(pp);
-                    _postfire[*prefire].push_back(tname);
+                    // t is fired once for every w tokens
+                    const auto firings = getOutArc(parent->_transitions[pp], pPre)->weight / w;
+                    addFirings(_postfire[*prefire], tname, firings);
                 }
-                for(size_t i = 0; i < parent->initMarking()[pPre]; ++i)
-                {
-                    _initfire.push_back(tname);
-                }
+                addFirings(_initfire, tname, parent->initMarking()[pPre] / w);
             }
 
             for(auto& pPost : trans.post)
@@ -480,6 +479,10 @@ namespace PetriEngine {
 
                 size_t multiplier = outArc->weight / inArc->weight;
 
+                // The other inputs of the consumer may only allow some of the firings
+                if(multiplier != 1 && in.pre.size() != 1)
+                    continue;
+
                 // B4. Do inhibitor check, neither In, out or place can be involved with any inhibitor
                 if(place.inhib || in.inhib || out.inhib)
                     continue;
@@ -511,8 +514,9 @@ namespace PetriEngine {
 
                 bool ok = true;
                 if(in.pre.size() > 1)
+                    // the producer has to wait for the other inputs, so its tokens stay longer
                     for(const Arc& arc : out.pre)
-                        ok &= placeInQuery[arc.place] == 0;
+                        ok &= placeInQuery[arc.place] == 0 && !parent->_places[arc.place].inhib;
                 if(!ok)
                     continue;
 
@@ -539,19 +543,13 @@ namespace PetriEngine {
                 {
                     auto toutname = getTransitionName(tOut);
                     auto tinname  = getTransitionName(tIn);
-                    for(size_t i = 0; i < multiplier; ++i)
-                    {
-                        _postfire[*toutname].push_back(tinname);
-                    }
-
-                    for(size_t i = 0; initm > 0 && i < initm / inArc->weight; ++i )
-                    {
-                        _initfire.push_back(tinname);
-                    }
+                    addFirings(_postfire[*toutname], tinname, multiplier);
+                    addFirings(_initfire, tinname, initm);
                 }
 
                  // UB1. Remove place p
-                parent->initialMarking[p] = 0;
+                // Keep the tokens that are not enough for a firing, other producers may still add to them
+                parent->initialMarking[p] %= inArc->weight;
                 // We need to remember that when tOut fires, tIn fires just after.
                 // this should fix the trace
 
@@ -2370,8 +2368,7 @@ namespace PetriEngine {
             }
             if(reconstructTrace)
             {
-                for(size_t i = 0; i < k; ++i)
-                    _initfire.emplace_back(getTransitionName(t));
+                addFirings(_initfire, getTransitionName(t), k);
             }
 
             _ruleQ++;
@@ -3026,36 +3023,47 @@ restart:
         }
     }
 
+    void Reducer::addFirings(std::vector<trace_firing_t>& firings, const shared_const_string& transition, size_t count) const
+    {
+        if (count == 0) return;
+        auto it = _postfire.find(*transition);
+        firings.push_back({transition, it == std::end(_postfire) ? 0 : it->second.size(), count});
+    }
+
+    void Reducer::printFiring(std::ostream& out, const trace_firing_t& firing, const Colored::TraceMapper* mapper) const
+    {
+        const auto& name = *firing._transition;
+        for (size_t n = 0; n < firing._count; ++n)
+        {
+            if (mapper)
+                mapper->printTransition(out, name, "\t");
+            else
+                out << "\t<transition id=\"" << name << "\">\n";
+            tokenConsumption(out, name, mapper);
+            out << "\t</transition>\n";
+            if (firing._n_post > 0)
+            {
+                const auto& post = _postfire.at(name);
+                for (size_t i = 0; i < firing._n_post; ++i)
+                    printFiring(out, post[i], mapper);
+            }
+        }
+    }
+
     void Reducer::postFire(std::ostream& out, const std::string& transition, const Colored::TraceMapper* mapper) const
     {
         auto it = _postfire.find(transition);
         if (it != std::end(_postfire))
         {
-            for (const auto& el : it->second)
-            {
-                if (mapper)
-                    mapper->printTransition(out, *el, "\t");
-                else
-                    out << "\t<transition id=\"" << *el << "\">\n";
-                tokenConsumption(out, *el, mapper);
-                out << "\t</transition>\n";
-                postFire(out, *el, mapper);
-            }
+            for (const auto& firing : it->second)
+                printFiring(out, firing, mapper);
         }
     }
 
     void Reducer::initFire(std::ostream& out, const Colored::TraceMapper* mapper) const
     {
-        for (const auto& init : _initfire)
-        {
-            if (mapper)
-                mapper->printTransition(out, *init, "\t");
-            else
-                out << "\t<transition id=\"" << *init << "\">\n";
-            tokenConsumption(out, *init, mapper);
-            out << "\t</transition>\n";
-            postFire(out, *init, mapper);
-        }
+        for (const auto& firing : _initfire)
+            printFiring(out, firing, mapper);
     }
 
     void Reducer::tokenConsumption(std::ostream& out, const std::string& transition, const Colored::TraceMapper* mapper) const

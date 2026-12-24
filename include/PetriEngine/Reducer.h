@@ -201,8 +201,18 @@ namespace PetriEngine {
             return (diff.count() >= timeout);
         }
 
-        std::vector<shared_const_string> _initfire;
-        std::unordered_map<std::string, std::vector<shared_const_string>> _postfire;
+        // _count firings added to the trace by a reduction, each followed by the first _n_post entries in
+        // the _postfire of the transition. Later ones are for tokens that are accounted for elsewhere.
+        struct trace_firing_t {
+            shared_const_string _transition;
+            size_t _n_post;
+            size_t _count;
+        };
+        void addFirings(std::vector<trace_firing_t>& firings, const shared_const_string& transition, size_t count) const;
+        void printFiring(std::ostream& out, const trace_firing_t& firing, const Colored::TraceMapper* mapper) const;
+
+        std::vector<trace_firing_t> _initfire;
+        std::unordered_map<std::string, std::vector<trace_firing_t>> _postfire;
         // _transitionsBeforeReduction[transitionName] = { {placeName, weight}, ... }
         // Associate a transition with the vector of pre-places and their weights
         std::unordered_map<std::string, std::vector<ExpandedArc>> _transitionsBeforeReduction;

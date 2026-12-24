@@ -124,6 +124,116 @@ BOOST_AUTO_TEST_CASE(ruleD3, * utf::timeout(60)) {
     }
 }
 
+// The query must be satisfied without reductions, with all reductions, and with rule B only
+static void check_rule_b(const std::string& model) {
+    for(int rmode : {0, 1, 3})
+    {
+        const std::set<size_t> qnums{0};
+        std::vector<Reachability::ResultPrinter::Result> results{
+            Reachability::ResultPrinter::Unknown};
+        auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/" + model + ".pnml",
+            "/models/" + model + ".xml", qnums);
+        std::vector<uint32_t> reds;
+        if(rmode == 3)
+            reds.push_back(1); // rule B
+        std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+        // Normalise the query first, otherwise it counts as loop sensitive and limits rule B
+        AsCTL v;
+        Visitor::visit(v, conditions[0]);
+        conditions[0] = PetriEngine::PQL::pushNegation(v._ctl_query);
+        builder.reduce(conditions, results, rmode, false, net.get(), 10, reds);
+        net.reset(builder.makePetriNet(false));
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+
+        CTLResult cres(conditions[0].get());
+        BOOST_REQUIRE(CTLSingleSolve(conditions[0].get(), net.get(), CTL::CZero, Strategy::BFS, false, cres));
+    }
+}
+
+// Tokens that are not enough to fire the consumer must stay when only some producers are removed
+BOOST_AUTO_TEST_CASE(ruleBRemainingTokens, * utf::timeout(60)) {
+    check_rule_b("rule_B_remaining_tokens");
+}
+
+// T adds tokens for two firings of C, but the other input of C only allows one
+BOOST_AUTO_TEST_CASE(ruleBLimitedConsumer, * utf::timeout(60)) {
+    check_rule_b("rule_B_limited_consumer");
+}
+
+// T must be able to empty A before there is a token in R, because A inhibits the transition that adds it
+BOOST_AUTO_TEST_CASE(ruleBInhibitor, * utf::timeout(60)) {
+    check_rule_b("rule_B_inhibitor");
+}
+
+// Reduce with a single rule, and count how often the transition is fired by the initial tokens and after T
+static std::pair<size_t, size_t> trace_firings(const std::string& model, uint32_t rule, const std::string& transition) {
+    const std::set<size_t> qnums{0};
+    std::vector<Reachability::ResultPrinter::Result> results{
+        Reachability::ResultPrinter::Unknown};
+    auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/" + model + ".pnml",
+        "/models/" + model + ".xml", qnums);
+    std::vector<uint32_t> reds{rule};
+    std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
+    contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+    builder.saveInitialNet();
+    builder.reduce(conditions, results, 3, true, net.get(), 10, reds);
+
+    auto count = [&transition](const std::string& text) {
+        const std::string firing = "<transition id=\"" + transition + "\"";
+        size_t firings = 0;
+        for(auto pos = text.find(firing); pos != std::string::npos; pos = text.find(firing, pos + 1))
+            ++firings;
+        return firings;
+    };
+    std::stringstream init, post;
+    builder.getReducer()->initFire(init, nullptr);
+    builder.getReducer()->postFire(post, "T", nullptr);
+    return std::make_pair(count(init.str()), count(post.str()));
+}
+
+// C takes two tokens, there are four tokens initially and T adds four
+BOOST_AUTO_TEST_CASE(ruleATraceFirings, * utf::timeout(60)) {
+    auto [init, post] = trace_firings("rule_AB_trace_firings", 0, "C");
+    BOOST_REQUIRE_EQUAL(2, init);
+    BOOST_REQUIRE_EQUAL(2, post);
+}
+
+BOOST_AUTO_TEST_CASE(ruleBTraceFirings, * utf::timeout(60)) {
+    auto [init, post] = trace_firings("rule_AB_trace_firings", 1, "C");
+    BOOST_REQUIRE_EQUAL(2, init);
+    BOOST_REQUIRE_EQUAL(2, post);
+}
+
+// C is merged into T but stays in the net, so the firings after C must not be repeated for T
+BOOST_AUTO_TEST_CASE(ruleBPartialMergeTrace, * utf::timeout(60)) {
+    for(const std::string transition : {"C", "F"})
+    {
+        auto [init, post] = trace_firings("rule_B_partial_merge_trace", 1, transition);
+        BOOST_REQUIRE_EQUAL(0, init);
+        BOOST_REQUIRE_EQUAL(1, post);
+    }
+}
+
+// T adds 100 million tokens, storing the firings of C one by one would take seconds and gigabytes
+BOOST_AUTO_TEST_CASE(ruleABLargeWeight, * utf::timeout(2)) {
+    for(uint32_t rule : {0, 1})
+    {
+        const std::set<size_t> qnums{0};
+        std::vector<Reachability::ResultPrinter::Result> results{
+            Reachability::ResultPrinter::Unknown};
+        auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/rule_AB_large_weight.pnml",
+            "/models/rule_AB_large_weight.xml", qnums);
+        std::vector<uint32_t> reds{rule};
+        std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+        builder.saveInitialNet();
+        builder.reduce(conditions, results, 3, true, net.get(), 10, reds);
+        net.reset(builder.makePetriNet(false));
+        BOOST_REQUIRE_EQUAL(3, net->numberOfTransitions()); // C is merged into T
+    }
+}
+
 BOOST_AUTO_TEST_CASE(ruleGFail, * utf::timeout(60)) {
 
     const std::set<size_t> qnums{0};
