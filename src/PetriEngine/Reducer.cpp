@@ -2681,9 +2681,17 @@ namespace PetriEngine {
                 // S10, S11
                 if (atomic_viable && !kIsAlwaysOne[n]) {
                     // S11
-                    if (consumer.pre.size() != 1){
+                    // The tokens left by a partly used batch are not combined with other consumers
+                    if (consumer.pre.size() != 1 || originalConsumers.size() != 1){
                         continue;
                     }
+                    // Every number of firings gives a transition for each producer, which replace the
+                    // consumer and the producers. Skip the consumer if this expands the net too much.
+                    uint64_t n_new_trans = 0;
+                    for (const auto& prod : originalProducers)
+                        n_new_trans += getOutArc(getTransition(prod), pid)->weight / consumer.pre[0].weight;
+                    if (n_new_trans > originalProducers.size() + 1 + explosion_limiter)
+                        continue;
                     // S10
                     for (const auto& conspost : consumer.post) {
                         if (!kIsAlwaysOne[n] && parent->_places[conspost.place].inhib){
@@ -2706,7 +2714,7 @@ namespace PetriEngine {
 
                         uint32_t k = 1, w = 1;
                         if (!kIsAlwaysOne[n]) {
-                            w = getInArc(pid, consumer)->weight;
+                            w = getInArc(pid, getTransition(originalConsumers[n]))->weight;
                             k = getOutArc(producer, pid)->weight / w;
                         }
 
@@ -2822,8 +2830,7 @@ namespace PetriEngine {
 
             if (place.consumers.empty()) {
                 // The producers of place will become purely consuming transitions when it is gone
-                auto transitions = place.producers;
-                for (uint32_t tran_id : transitions)
+                for (uint32_t tran_id : originalProducers)
                 {
                     skipTransition(tran_id);
                     --n_added;

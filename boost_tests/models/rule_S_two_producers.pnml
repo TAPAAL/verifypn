@@ -1,0 +1,81 @@
+<?xml version="1.0"?>
+<pnml xmlns="http://www.pnml.org/version-2009/grammar/pnml">
+  <net id="rule_S_two_producers" type="http://www.pnml.org/version-2009/grammar/ptnet">
+    <page id="page0">
+      <place id="Q">
+        <name>
+          <text>Q</text>
+        </name>
+        <initialMarking>
+          <text>0</text>
+        </initialMarking>
+      </place>
+      <place id="W">
+        <name>
+          <text>W</text>
+        </name>
+        <initialMarking>
+          <text>0</text>
+        </initialMarking>
+      </place>
+      <place id="Goal">
+        <name>
+          <text>Goal</text>
+        </name>
+        <initialMarking>
+          <text>0</text>
+        </initialMarking>
+      </place>
+      <transition id="T1">
+        <name>
+          <text>T1</text>
+        </name>
+      </transition>
+      <transition id="T2">
+        <name>
+          <text>T2</text>
+        </name>
+      </transition>
+      <transition id="U">
+        <name>
+          <text>U</text>
+        </name>
+      </transition>
+      <transition id="X">
+        <name>
+          <text>X</text>
+        </name>
+      </transition>
+      <arc id="a0" source="T1" target="Q">
+        <inscription>
+          <text>2</text>
+        </inscription>
+      </arc>
+      <arc id="a1" source="T2" target="Q">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a2" source="Q" target="U">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a3" source="U" target="W">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a4" source="W" target="X">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a5" source="X" target="Goal">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+    </page>
+  </net>
+</pnml>
