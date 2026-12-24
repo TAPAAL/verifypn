@@ -124,30 +124,41 @@ BOOST_AUTO_TEST_CASE(ruleD3, * utf::timeout(60)) {
     }
 }
 
-// Tokens that are not enough to fire the consumer must stay when only some producers are removed
-BOOST_AUTO_TEST_CASE(ruleBRemainingTokens, * utf::timeout(60)) {
+// The query must be satisfied without reductions, with all reductions, and with rule B only
+static void check_rule_b(const std::string& model) {
     for(int rmode : {0, 1, 3})
     {
         const std::set<size_t> qnums{0};
         std::vector<Reachability::ResultPrinter::Result> results{
             Reachability::ResultPrinter::Unknown};
-        auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/rule_B_remaining_tokens.pnml",
-            "/models/rule_B_remaining_tokens.xml", qnums);
+        auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/" + model + ".pnml",
+            "/models/" + model + ".xml", qnums);
         std::vector<uint32_t> reds;
         if(rmode == 3)
             reds.push_back(1); // rule B
         std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
         contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+        // Normalise the query first, otherwise it counts as loop sensitive and limits rule B
+        AsCTL v;
+        Visitor::visit(v, conditions[0]);
+        conditions[0] = PetriEngine::PQL::pushNegation(v._ctl_query);
         builder.reduce(conditions, results, rmode, false, net.get(), 10, reds);
         net.reset(builder.makePetriNet(false));
         contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
 
         CTLResult cres(conditions[0].get());
-        AsCTL v;
-        Visitor::visit(v, conditions[0]);
-        auto p = PetriEngine::PQL::pushNegation(v._ctl_query);
-        BOOST_REQUIRE(CTLSingleSolve(p.get(), net.get(), CTL::CZero, Strategy::BFS, false, cres));
+        BOOST_REQUIRE(CTLSingleSolve(conditions[0].get(), net.get(), CTL::CZero, Strategy::BFS, false, cres));
     }
+}
+
+// Tokens that are not enough to fire the consumer must stay when only some producers are removed
+BOOST_AUTO_TEST_CASE(ruleBRemainingTokens, * utf::timeout(60)) {
+    check_rule_b("rule_B_remaining_tokens");
+}
+
+// T adds tokens for two firings of C, but the other input of C only allows one
+BOOST_AUTO_TEST_CASE(ruleBLimitedConsumer, * utf::timeout(60)) {
+    check_rule_b("rule_B_limited_consumer");
 }
 
 // Reduce with a single rule, and count how often the transition is fired by the initial tokens and after T

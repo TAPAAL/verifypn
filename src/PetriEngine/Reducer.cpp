@@ -483,6 +483,10 @@ namespace PetriEngine {
 
                 size_t multiplier = outArc->weight / inArc->weight;
 
+                // The other inputs of the consumer may only allow some of the firings
+                if(multiplier != 1 && in.pre.size() != 1)
+                    continue;
+
                 // B4. Do inhibitor check, neither In, out or place can be involved with any inhibitor
                 if(place.inhib || in.inhib || out.inhib)
                     continue;
