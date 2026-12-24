@@ -39,7 +39,7 @@ typedef std::unordered_map<shared_const_string, uint32_t,
 typedef std::unordered_map<shared_const_string, std::vector<shared_const_string>,
 shared_ops<const_string>, shared_ops<const_string>> shared_name_name_map;
 
-typedef std::unordered_map<shared_const_string, std::unordered_map<uint32_t, shared_const_string>,
+typedef std::unordered_map<shared_const_string, std::unordered_map<uint64_t, shared_const_string>,
             shared_ops<const_string>, shared_ops<const_string>> shared_place_color_map;
 
 typedef std::unordered_set<shared_const_string, shared_ops<const_string>, shared_ops<const_string>> shared_string_set;
