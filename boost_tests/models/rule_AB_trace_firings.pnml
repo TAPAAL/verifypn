@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <pnml xmlns="http://www.pnml.org/version-2009/grammar/pnml">
-  <net id="rule_B_initial_firings" type="http://www.pnml.org/version-2009/grammar/ptnet">
+  <net id="rule_AB_trace_firings" type="http://www.pnml.org/version-2009/grammar/ptnet">
     <page id="page0">
       <place id="A">
         <name>
@@ -39,6 +39,11 @@
           <text>T</text>
         </name>
       </transition>
+      <transition id="U">
+        <name>
+          <text>U</text>
+        </name>
+      </transition>
       <transition id="C">
         <name>
           <text>C</text>
@@ -56,25 +61,35 @@
       </arc>
       <arc id="a1" source="T" target="B">
         <inscription>
-          <text>2</text>
+          <text>4</text>
         </inscription>
       </arc>
-      <arc id="a2" source="B" target="C">
-        <inscription>
-          <text>2</text>
-        </inscription>
-      </arc>
-      <arc id="a3" source="C" target="D">
+      <arc id="a2" source="A" target="U">
         <inscription>
           <text>1</text>
         </inscription>
       </arc>
-      <arc id="a4" source="D" target="F">
+      <arc id="a3" source="U" target="Goal">
         <inscription>
           <text>1</text>
         </inscription>
       </arc>
-      <arc id="a5" source="F" target="Goal">
+      <arc id="a4" source="B" target="C">
+        <inscription>
+          <text>2</text>
+        </inscription>
+      </arc>
+      <arc id="a5" source="C" target="D">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a6" source="D" target="F">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a7" source="F" target="Goal">
         <inscription>
           <text>1</text>
         </inscription>

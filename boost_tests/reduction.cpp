@@ -150,27 +150,43 @@ BOOST_AUTO_TEST_CASE(ruleBRemainingTokens, * utf::timeout(60)) {
     }
 }
 
-// The trace must start with every firing of the consumer that uses the initial tokens
-BOOST_AUTO_TEST_CASE(ruleBInitialFirings, * utf::timeout(60)) {
+// Reduce with a single rule, and count how often C is fired by the initial tokens and after T
+static std::pair<size_t, size_t> trace_firings(const std::string& model, uint32_t rule) {
     const std::set<size_t> qnums{0};
     std::vector<Reachability::ResultPrinter::Result> results{
         Reachability::ResultPrinter::Unknown};
-    auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/rule_B_initial_firings.pnml",
-        "/models/rule_B_initial_firings.xml", qnums);
-    std::vector<uint32_t> reds{1}; // rule B
+    auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/" + model + ".pnml",
+        "/models/" + model + ".xml", qnums);
+    std::vector<uint32_t> reds{rule};
     std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
     contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
     builder.saveInitialNet();
     builder.reduce(conditions, results, 3, true, net.get(), 10, reds);
 
-    std::stringstream trace;
-    builder.getReducer()->initFire(trace, nullptr);
-    const std::string text = trace.str();
-    const std::string firing = "<transition id=\"C\"";
-    size_t firings = 0;
-    for(auto pos = text.find(firing); pos != std::string::npos; pos = text.find(firing, pos + 1))
-        ++firings;
-    BOOST_REQUIRE_EQUAL(2, firings); // four tokens, two for each firing
+    auto count = [](const std::string& text) {
+        const std::string firing = "<transition id=\"C\"";
+        size_t firings = 0;
+        for(auto pos = text.find(firing); pos != std::string::npos; pos = text.find(firing, pos + 1))
+            ++firings;
+        return firings;
+    };
+    std::stringstream init, post;
+    builder.getReducer()->initFire(init, nullptr);
+    builder.getReducer()->postFire(post, "T", nullptr);
+    return std::make_pair(count(init.str()), count(post.str()));
+}
+
+// C takes two tokens, there are four tokens initially and T adds four
+BOOST_AUTO_TEST_CASE(ruleATraceFirings, * utf::timeout(60)) {
+    auto [init, post] = trace_firings("rule_AB_trace_firings", 0);
+    BOOST_REQUIRE_EQUAL(2, init);
+    BOOST_REQUIRE_EQUAL(2, post);
+}
+
+BOOST_AUTO_TEST_CASE(ruleBTraceFirings, * utf::timeout(60)) {
+    auto [init, post] = trace_firings("rule_AB_trace_firings", 1);
+    BOOST_REQUIRE_EQUAL(2, init);
+    BOOST_REQUIRE_EQUAL(2, post);
 }
 
 BOOST_AUTO_TEST_CASE(ruleGFail, * utf::timeout(60)) {

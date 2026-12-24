@@ -363,9 +363,12 @@ namespace PetriEngine {
                 for(size_t pp : pre.producers)
                 {
                     auto prefire = getTransitionName(pp);
-                    _postfire[*prefire].push_back(tname);
+                    // t is fired once for every w tokens
+                    const auto firings = getOutArc(parent->_transitions[pp], pPre)->weight / w;
+                    for(size_t i = 0; i < firings; ++i)
+                        _postfire[*prefire].push_back(tname);
                 }
-                for(size_t i = 0; i < parent->initMarking()[pPre]; ++i)
+                for(size_t i = 0; i < parent->initMarking()[pPre] / w; ++i)
                 {
                     _initfire.push_back(tname);
                 }
