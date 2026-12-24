@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<property-set xmlns="http://tapaal.net/">
+  <property>
+    <id>q</id>
+    <description>EF Goal eq 5</description>
+    <formula>
+      <exists-path>
+        <finally>
+          <integer-eq>
+            <tokens-count>
+              <place>Goal</place>
+            </tokens-count>
+            <integer-constant>5</integer-constant>
+          </integer-eq>
+        </finally>
+      </exists-path>
+    </formula>
+  </property>
+</property-set>

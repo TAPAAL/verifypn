@@ -157,8 +157,9 @@ BOOST_AUTO_TEST_CASE(ruleGFail, * utf::timeout(60)) {
     }
 }
 
-// The query must be satisfied without reductions, with all reductions, and with rule S only
-static void check_rule_s(const std::string& model) {
+// The query must be satisfied without reductions, with all reductions, and with rule S only,
+// and the net must stay small
+static void check_rule_s(const std::string& model, uint32_t max_transitions = 10) {
     for(int rmode : {0, 1, 3})
     {
         const std::set<size_t> qnums{0};
@@ -178,6 +179,7 @@ static void check_rule_s(const std::string& model) {
         builder.reduce(conditions, results, rmode, false, net.get(), 10, reds);
         net.reset(builder.makePetriNet(false));
         contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+        BOOST_REQUIRE_LE(net->numberOfTransitions(), max_transitions);
 
         CTLResult cres(conditions[0].get());
         BOOST_REQUIRE(CTLSingleSolve(conditions[0].get(), net.get(), CTL::CZero, Strategy::BFS, false, cres));
@@ -197,4 +199,9 @@ BOOST_AUTO_TEST_CASE(ruleSPartialBatch, * utf::timeout(60)) {
 // Two consumers may share the tokens of one batch
 BOOST_AUTO_TEST_CASE(ruleSSharedBatch, * utf::timeout(60)) {
     check_rule_s("rule_S_shared_batch");
+}
+
+// One transition for each number of firings would expand this net to 10000 transitions
+BOOST_AUTO_TEST_CASE(ruleSLargeBatch, * utf::timeout(60)) {
+    check_rule_s("rule_S_large_batch", 3);
 }
