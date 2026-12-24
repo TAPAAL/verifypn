@@ -366,11 +366,11 @@ namespace PetriEngine {
                     // t is fired once for every w tokens
                     const auto firings = getOutArc(parent->_transitions[pp], pPre)->weight / w;
                     for(size_t i = 0; i < firings; ++i)
-                        _postfire[*prefire].push_back(tname);
+                        _postfire[*prefire].push_back(traceFiring(tname));
                 }
                 for(size_t i = 0; i < parent->initMarking()[pPre] / w; ++i)
                 {
-                    _initfire.push_back(tname);
+                    _initfire.push_back(traceFiring(tname));
                 }
             }
 
@@ -544,12 +544,12 @@ namespace PetriEngine {
                     auto tinname  = getTransitionName(tIn);
                     for(size_t i = 0; i < multiplier; ++i)
                     {
-                        _postfire[*toutname].push_back(tinname);
+                        _postfire[*toutname].push_back(traceFiring(tinname));
                     }
 
                     for(size_t i = 0; i < initm; ++i)
                     {
-                        _initfire.push_back(tinname);
+                        _initfire.push_back(traceFiring(tinname));
                     }
                 }
 
@@ -2375,7 +2375,7 @@ namespace PetriEngine {
             if(reconstructTrace)
             {
                 for(size_t i = 0; i < k; ++i)
-                    _initfire.emplace_back(getTransitionName(t));
+                    _initfire.push_back(traceFiring(getTransitionName(t)));
             }
 
             _ruleQ++;
@@ -3030,36 +3030,43 @@ restart:
         }
     }
 
+    Reducer::trace_firing_t Reducer::traceFiring(const shared_const_string& transition) const
+    {
+        auto it = _postfire.find(*transition);
+        return {transition, it == std::end(_postfire) ? 0 : it->second.size()};
+    }
+
+    void Reducer::printFiring(std::ostream& out, const trace_firing_t& firing, const Colored::TraceMapper* mapper) const
+    {
+        const auto& name = *firing._transition;
+        if (mapper)
+            mapper->printTransition(out, name, "\t");
+        else
+            out << "\t<transition id=\"" << name << "\">\n";
+        tokenConsumption(out, name, mapper);
+        out << "\t</transition>\n";
+        if (firing._n_post > 0)
+        {
+            const auto& post = _postfire.at(name);
+            for (size_t i = 0; i < firing._n_post; ++i)
+                printFiring(out, post[i], mapper);
+        }
+    }
+
     void Reducer::postFire(std::ostream& out, const std::string& transition, const Colored::TraceMapper* mapper) const
     {
         auto it = _postfire.find(transition);
         if (it != std::end(_postfire))
         {
-            for (const auto& el : it->second)
-            {
-                if (mapper)
-                    mapper->printTransition(out, *el, "\t");
-                else
-                    out << "\t<transition id=\"" << *el << "\">\n";
-                tokenConsumption(out, *el, mapper);
-                out << "\t</transition>\n";
-                postFire(out, *el, mapper);
-            }
+            for (const auto& firing : it->second)
+                printFiring(out, firing, mapper);
         }
     }
 
     void Reducer::initFire(std::ostream& out, const Colored::TraceMapper* mapper) const
     {
-        for (const auto& init : _initfire)
-        {
-            if (mapper)
-                mapper->printTransition(out, *init, "\t");
-            else
-                out << "\t<transition id=\"" << *init << "\">\n";
-            tokenConsumption(out, *init, mapper);
-            out << "\t</transition>\n";
-            postFire(out, *init, mapper);
-        }
+        for (const auto& firing : _initfire)
+            printFiring(out, firing, mapper);
     }
 
     void Reducer::tokenConsumption(std::ostream& out, const std::string& transition, const Colored::TraceMapper* mapper) const

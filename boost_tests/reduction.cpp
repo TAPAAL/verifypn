@@ -150,8 +150,8 @@ BOOST_AUTO_TEST_CASE(ruleBRemainingTokens, * utf::timeout(60)) {
     }
 }
 
-// Reduce with a single rule, and count how often C is fired by the initial tokens and after T
-static std::pair<size_t, size_t> trace_firings(const std::string& model, uint32_t rule) {
+// Reduce with a single rule, and count how often the transition is fired by the initial tokens and after T
+static std::pair<size_t, size_t> trace_firings(const std::string& model, uint32_t rule, const std::string& transition) {
     const std::set<size_t> qnums{0};
     std::vector<Reachability::ResultPrinter::Result> results{
         Reachability::ResultPrinter::Unknown};
@@ -163,8 +163,8 @@ static std::pair<size_t, size_t> trace_firings(const std::string& model, uint32_
     builder.saveInitialNet();
     builder.reduce(conditions, results, 3, true, net.get(), 10, reds);
 
-    auto count = [](const std::string& text) {
-        const std::string firing = "<transition id=\"C\"";
+    auto count = [&transition](const std::string& text) {
+        const std::string firing = "<transition id=\"" + transition + "\"";
         size_t firings = 0;
         for(auto pos = text.find(firing); pos != std::string::npos; pos = text.find(firing, pos + 1))
             ++firings;
@@ -178,15 +178,25 @@ static std::pair<size_t, size_t> trace_firings(const std::string& model, uint32_
 
 // C takes two tokens, there are four tokens initially and T adds four
 BOOST_AUTO_TEST_CASE(ruleATraceFirings, * utf::timeout(60)) {
-    auto [init, post] = trace_firings("rule_AB_trace_firings", 0);
+    auto [init, post] = trace_firings("rule_AB_trace_firings", 0, "C");
     BOOST_REQUIRE_EQUAL(2, init);
     BOOST_REQUIRE_EQUAL(2, post);
 }
 
 BOOST_AUTO_TEST_CASE(ruleBTraceFirings, * utf::timeout(60)) {
-    auto [init, post] = trace_firings("rule_AB_trace_firings", 1);
+    auto [init, post] = trace_firings("rule_AB_trace_firings", 1, "C");
     BOOST_REQUIRE_EQUAL(2, init);
     BOOST_REQUIRE_EQUAL(2, post);
+}
+
+// C is merged into T but stays in the net, so the firings after C must not be repeated for T
+BOOST_AUTO_TEST_CASE(ruleBPartialMergeTrace, * utf::timeout(60)) {
+    for(const std::string transition : {"C", "F"})
+    {
+        auto [init, post] = trace_firings("rule_B_partial_merge_trace", 1, transition);
+        BOOST_REQUIRE_EQUAL(0, init);
+        BOOST_REQUIRE_EQUAL(1, post);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(ruleGFail, * utf::timeout(60)) {
