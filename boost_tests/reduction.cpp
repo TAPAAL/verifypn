@@ -215,6 +215,25 @@ BOOST_AUTO_TEST_CASE(ruleBPartialMergeTrace, * utf::timeout(60)) {
     }
 }
 
+// T adds 100 million tokens, storing the firings of C one by one would take seconds and gigabytes
+BOOST_AUTO_TEST_CASE(ruleABLargeWeight, * utf::timeout(2)) {
+    for(uint32_t rule : {0, 1})
+    {
+        const std::set<size_t> qnums{0};
+        std::vector<Reachability::ResultPrinter::Result> results{
+            Reachability::ResultPrinter::Unknown};
+        auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/rule_AB_large_weight.pnml",
+            "/models/rule_AB_large_weight.xml", qnums);
+        std::vector<uint32_t> reds{rule};
+        std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+        builder.saveInitialNet();
+        builder.reduce(conditions, results, 3, true, net.get(), 10, reds);
+        net.reset(builder.makePetriNet(false));
+        BOOST_REQUIRE_EQUAL(3, net->numberOfTransitions()); // C is merged into T
+    }
+}
+
 BOOST_AUTO_TEST_CASE(ruleGFail, * utf::timeout(60)) {
 
     const std::set<size_t> qnums{0};

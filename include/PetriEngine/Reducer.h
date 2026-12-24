@@ -201,13 +201,14 @@ namespace PetriEngine {
             return (diff.count() >= timeout);
         }
 
-        // A firing added to the trace by a reduction, followed by the first _n_post firings in the
-        // _postfire of the transition. Later ones are for tokens that are accounted for elsewhere.
+        // _count firings added to the trace by a reduction, each followed by the first _n_post entries in
+        // the _postfire of the transition. Later ones are for tokens that are accounted for elsewhere.
         struct trace_firing_t {
             shared_const_string _transition;
             size_t _n_post;
+            size_t _count;
         };
-        trace_firing_t traceFiring(const shared_const_string& transition) const;
+        void addFirings(std::vector<trace_firing_t>& firings, const shared_const_string& transition, size_t count) const;
         void printFiring(std::ostream& out, const trace_firing_t& firing, const Colored::TraceMapper* mapper) const;
 
         std::vector<trace_firing_t> _initfire;
