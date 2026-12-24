@@ -156,3 +156,40 @@ BOOST_AUTO_TEST_CASE(ruleGFail, * utf::timeout(60)) {
         }
     }
 }
+
+// The query must be satisfied without reductions, with all reductions, and with rule S only
+static void check_rule_s(const std::string& model) {
+    for(int rmode : {0, 1, 3})
+    {
+        const std::set<size_t> qnums{0};
+        std::vector<Reachability::ResultPrinter::Result> results{
+            Reachability::ResultPrinter::Unknown};
+        auto [conditions, builder, qstrings, trans_names, place_names] = load_builder("/models/" + model + ".pnml",
+            "/models/" + model + ".xml", qnums);
+        std::vector<uint32_t> reds;
+        if(rmode == 3)
+            reds.push_back(18); // rule S
+        // As parsed, "E F" counts as loop sensitive, which disables the part of rule S tested here
+        AsCTL v;
+        Visitor::visit(v, conditions[0]);
+        conditions[0] = PetriEngine::PQL::pushNegation(v._ctl_query);
+        std::unique_ptr<PetriNet> net{builder.makePetriNet(false)};
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+        builder.reduce(conditions, results, rmode, false, net.get(), 10, reds);
+        net.reset(builder.makePetriNet(false));
+        contextAnalysis(false, trans_names, place_names, builder, net.get(), conditions);
+
+        CTLResult cres(conditions[0].get());
+        BOOST_REQUIRE(CTLSingleSolve(conditions[0].get(), net.get(), CTL::CZero, Strategy::BFS, false, cres));
+    }
+}
+
+// Adding transitions for the first producer may reallocate the transitions while the consumer is in use
+BOOST_AUTO_TEST_CASE(ruleSTwoProducers, * utf::timeout(60)) {
+    check_rule_s("rule_S_two_producers");
+}
+
+// Consuming only a part of the produced tokens must stay possible
+BOOST_AUTO_TEST_CASE(ruleSPartialBatch, * utf::timeout(60)) {
+    check_rule_s("rule_S_partial_batch");
+}

@@ -2706,7 +2706,7 @@ namespace PetriEngine {
 
                         uint32_t k = 1, w = 1;
                         if (!kIsAlwaysOne[n]) {
-                            w = getInArc(pid, consumer)->weight;
+                            w = getInArc(pid, getTransition(originalConsumers[n]))->weight;
                             k = getOutArc(producer, pid)->weight / w;
                         }
 
@@ -2822,8 +2822,7 @@ namespace PetriEngine {
 
             if (place.consumers.empty()) {
                 // The producers of place will become purely consuming transitions when it is gone
-                auto transitions = place.producers;
-                for (uint32_t tran_id : transitions)
+                for (uint32_t tran_id : originalProducers)
                 {
                     skipTransition(tran_id);
                     --n_added;
