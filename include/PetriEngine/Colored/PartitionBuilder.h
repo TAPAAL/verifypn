@@ -53,6 +53,7 @@ namespace PetriEngine {
 
                 void init(const std::unordered_map<uint32_t, std::set<uint32_t>>& queryColors);
 
+                //Returns true only if a class of the place was really split
                 bool splitPartition(EquivalenceVec equivalenceVec, uint32_t placeId);
 
                 void handleTransition(uint32_t transitionId, uint32_t postPlaceId);

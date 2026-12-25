@@ -98,8 +98,12 @@ namespace PetriEngine {
                 assignColorMap(_partition);
             }
             else
+            {
                 _computed = false;
-            return _placeQueue.empty();
+                //The unfinished classes must not be used when unfolding
+                _partition.assign(_places.size(), EquivalenceVec());
+            }
+            return _computed;
         }
 
         void PartitionBuilder::assignColorMap(std::vector<EquivalenceVec> &partition) const{
@@ -425,6 +429,8 @@ namespace PetriEngine {
         }
 
 
+        //Split the classes of the place by the given classes
+        //Returns true only if a class was really split, otherwise places in a cycle would be handled forever
         bool PartitionBuilder::splitPartition(PetriEngine::Colored::EquivalenceVec equivalenceVec, uint32_t placeId){
             bool split = false;
             if(_partition.empty()){
@@ -443,7 +449,6 @@ namespace PetriEngine {
                     if(!intersection.isEmpty()){
                         _partition[placeId].push_back_Eqclass(intersection);
                         intersection.clear();
-                        split = true;
                     }
                     if(!leftSubtractEc.isEmpty()){
                         _partition[placeId].push_back_Eqclass(leftSubtractEc);

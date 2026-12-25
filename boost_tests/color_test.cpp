@@ -706,3 +706,23 @@ BOOST_AUTO_TEST_CASE(PartitioningDiagonalOutputPlace, * utf::timeout(2)) {
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// Partitioning must finish when a transition moves tokens within a place. If it does not, each
+// run with partitioning takes until the partitioning time limit and the test times out.
+BOOST_AUTO_TEST_CASE(PartitioningCycle, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_cycle.pnml",
+        "/models/partitioning_cycle.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Classes that are not finished when the partitioning time limit is reached may not be used.
+BOOST_AUTO_TEST_CASE(PartitioningTimeLimit, * utf::timeout(2)) {
+    const uint32_t reduceTimeout = 5;
+    const int32_t partitionTimeout = 0;
+    auto [pn, conditions, qstrings] = load_pn("/models/partitioning_time_limit.pnml",
+        "/models/partitioning_time_limit.xml", {0}, TemporalLogic::CTL, false, true, false, false, false,
+        reduceTimeout, partitionTimeout);
+    singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)(std::move(pn), conditions, false, 0);
+}
