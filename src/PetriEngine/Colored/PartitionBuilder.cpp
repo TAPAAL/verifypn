@@ -64,11 +64,13 @@ namespace PetriEngine {
 
         bool PartitionBuilder::compute(int32_t timeout, const std::unordered_map<uint32_t, std::set<uint32_t>>& queryColors) {
             const auto start = std::chrono::high_resolution_clock::now();
+            _deadline = start + std::chrono::seconds(timeout);
+            _interrupted = false;
             init(queryColors);
             handleLeafTransitions();
             auto end = std::chrono::high_resolution_clock::now();
 
-            while(!_placeQueue.empty() && timeout > 0 && std::chrono::duration_cast<std::chrono::seconds>(end - start).count() < timeout){
+            while(!_placeQueue.empty() && !_interrupted && timeout > 0 && std::chrono::duration_cast<std::chrono::seconds>(end - start).count() < timeout){
                 auto placeId = _placeQueue.back();
                 _placeQueue.pop_back();
                 _inQueue[placeId] = false;
@@ -90,7 +92,7 @@ namespace PetriEngine {
                 }
                 end = std::chrono::high_resolution_clock::now();
             }
-            if(_placeQueue.empty())
+            if(_placeQueue.empty() && !_interrupted)
             {
                 end = std::chrono::high_resolution_clock::now();
                 _computed = true;
@@ -98,8 +100,12 @@ namespace PetriEngine {
                 assignColorMap(_partition);
             }
             else
+            {
                 _computed = false;
-            return _placeQueue.empty();
+                //The unfinished classes must not be used when unfolding
+                _partition.assign(_places.size(), EquivalenceVec());
+            }
+            return _computed;
         }
 
         void PartitionBuilder::assignColorMap(std::vector<EquivalenceVec> &partition) const{
@@ -141,7 +147,7 @@ namespace PetriEngine {
         //Check if a variable appears more than once on the arc, either in several terms
         //(e.g. 1'(a,b) + 1'(a,c)) or at several positions of one tuple (e.g. 1'(a,a))
         //If the place does not have a product colortype mark the whole place as diagonal, otherwise only the positions
-        void PartitionBuilder::checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc){
+        void PartitionBuilder::checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
             for(const auto &varModMap : varModifierMap){
                 std::vector<uint32_t> positions;
                 for(const auto &map : varModMap.second){
@@ -152,81 +158,140 @@ namespace PetriEngine {
                 if(positions.size() > 1) {
                     diagonalVars.insert(varModMap.first);
                     if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
+                        if(!_partition[placeId].isDiagonal()) addToQueue(placeId);
                         _partition[placeId].setDiagonal(true);
                     } else {
                         for(auto pos : positions){
-                            if(!_partition[placeId].getDiagonalTuplePositions()[pos]){
-                                if(inputArc) addToQueue(placeId);
-                                _partition[placeId].setDiagonalTuplePosition(pos,true);
-                            }
+                            markPosition(placeId, pos);
                         }
                     }
                 }
             }
         }
-        //Check if the variales on this preArc also appear on other preArcs for the transition
-        //and mark them as diagonal if they do
-        void PartitionBuilder::checkVarOnInputArcs(const std::unordered_map<uint32_t,PositionVariableMap> &placeVariableMap, const PositionVariableMap &preVarPositionMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
-            for(const auto &placeVariables : placeVariableMap){
-                for(const auto &variable : preVarPositionMap){
-                    for(const auto &varPosition : placeVariables.second){
-                        if(varPosition.second == variable.second){
-                            diagonalVars.insert(variable.second);
-                            if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
-                                _partition[placeId].setDiagonal(true);
-                            } else if(!_partition[placeId].getDiagonalTuplePositions()[variable.first]) {
-                                addToQueue(placeId);
-                                _partition[placeId].setDiagonalTuplePosition(variable.first,  true);
-                            }
 
-                            if(_partition[placeVariables.first].getEquivalenceClasses().back().type()->productSize() == 1){
-                                _partition[placeVariables.first].setDiagonal(true);
-                                addToQueue(placeVariables.first);
-                            } else if(!_partition[placeVariables.first].getDiagonalTuplePositions()[varPosition.first]) {
-                                addToQueue(placeVariables.first);
-                                _partition[placeVariables.first].setDiagonalTuplePosition(varPosition.first, true);
-                            }
-                            break;
-                        }
+        //Add only the part of the interval that is not covered yet. This is a precaution: addInterval replaces
+        //overlapping intervals by their bounding box, which can contain colors of other classes
+        static void addUncovered(interval_vector_t &intervals, const interval_t &interval, const std::vector<bool> &diagonalPositions){
+            std::vector<interval_t> uncovered{interval};
+            for(const auto &covered : intervals){
+                std::vector<interval_t> remaining;
+                for(auto &part : uncovered){
+                    if(!part.intersects(covered)){
+                        remaining.push_back(std::move(part));
+                        continue;
                     }
-                    if(_partition[placeId].isDiagonal()){
-                        break;
+                    for(auto &rest : part.getSubtracted(covered, diagonalPositions)){
+                        remaining.push_back(std::move(rest));
                     }
                 }
-                if(_partition[placeId].isDiagonal()){
-                    break;
+                uncovered = std::move(remaining);
+            }
+            for(const auto &part : uncovered){
+                intervals.addInterval(part);
+            }
+        }
+
+        //Give all diagonal positions the full interval
+        static void widenDiagonalPositions(interval_vector_t &intervals, const std::vector<bool> &diagonalPositions, const ColorType *type){
+            const auto fullInterval = type->getFullInterval();
+            interval_vector_t widened;
+            for(auto interval : intervals){
+                for(uint32_t i = 0; i < interval.size(); i++){
+                    if(diagonalPositions[i]) interval[i] = fullInterval[i];
+                }
+                addUncovered(widened, interval, diagonalPositions);
+            }
+            intervals = std::move(widened);
+        }
+
+        //Mark a tuple position as diagonal in the place and handle the place again
+        //Diagonal positions are ignored when a color is looked up in the equivalence classes, so classes
+        //that were separated by this position may now overlap. Rebuild them so that they are disjoint again
+        void PartitionBuilder::markPosition(uint32_t placeId, uint32_t position){
+            auto& partition = _partition[placeId];
+            if(partition.isDiagonal() || partition.getDiagonalTuplePositions()[position]) return;
+            partition.setDiagonalTuplePosition(position, true);
+            addToQueue(placeId);
+
+            //Start from a single class with all the colors and split it by each of the old classes
+            const auto& diagonalPositions = partition.getDiagonalTuplePositions();
+            const auto *type = partition.getEquivalenceClasses().back().type();
+            interval_vector_t allColors;
+            EquivalenceVec oldClasses;
+            oldClasses.setDiagonalTuplePositions(diagonalPositions);
+            for(const auto &eqClass : partition.getEquivalenceClasses()){
+                auto intervals = eqClass.intervals();
+                widenDiagonalPositions(intervals, diagonalPositions, type);
+                for(const auto &interval : intervals){
+                    addUncovered(allColors, interval, diagonalPositions);
+                }
+                oldClasses.push_back_Eqclass(EquivalenceClass(++_eq_id_counter, type, std::move(intervals)));
+            }
+
+            EquivalenceVec rebuilt;
+            rebuilt.setDiagonalTuplePositions(diagonalPositions);
+            rebuilt.push_back_Eqclass(EquivalenceClass(++_eq_id_counter, type, std::move(allColors)));
+            partition = std::move(rebuilt);
+            splitPartition(std::move(oldClasses), placeId);
+        }
+
+        //Mark all positions that a variable occupies on an arc, in any of the terms of the arc,
+        //as diagonal in the connected place
+        //If the place does not have a product colortype mark the whole place as diagonal
+        void PartitionBuilder::markVarPositions(const VariableModifierMap::mapped_type &varTerms, uint32_t placeId){
+            auto& partition = _partition[placeId];
+            if(partition.isDiagonal()) return;
+            if(partition.getEquivalenceClasses().back().type()->productSize() == 1){
+                partition.setDiagonal(true);
+                addToQueue(placeId);
+                return;
+            }
+            for(const auto &term : varTerms){
+                for(const auto &position : term){
+                    markPosition(placeId, position.first);
                 }
             }
         }
+
+        //Check if the variables on this preArc also appear on other preArcs for the transition
+        //and mark them as diagonal if they do
+        void PartitionBuilder::checkVarOnInputArcs(const std::unordered_map<uint32_t,VariableModifierMap> &placeVariableMap, const VariableModifierMap &preVarModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
+            for(const auto &placeVariables : placeVariableMap){
+                for(const auto &preVar : preVarModifierMap){
+                    const auto otherVar = placeVariables.second.find(preVar.first);
+                    if(otherVar != placeVariables.second.end()){
+                        diagonalVars.insert(preVar.first);
+                        markVarPositions(preVar.second, placeId);
+                        markVarPositions(otherVar->second, placeVariables.first);
+                    }
+                }
+            }
+        }
+
         //Check if the preArc share variables with the postArc and mark diagonal if the
         //variable positions are diagonal in the post place
-        void PartitionBuilder::markSharedVars(const PositionVariableMap &preVarPositionMap, const PositionVariableMap &varPositionMap, uint32_t postPlaceId, uint32_t prePlaceId){
-            for(const auto &preVar : preVarPositionMap){
-                for(const auto &postVar : varPositionMap){
-                    if(preVar.second == postVar.second){
-                        if(_partition[postPlaceId].isDiagonal() || _partition[postPlaceId].getDiagonalTuplePositions()[postVar.first]){
-                            if(_partition[prePlaceId].getEquivalenceClasses().back().type()->productSize() == 1){
-                                _partition[prePlaceId].setDiagonal(true);
-                            } else if(!_partition[prePlaceId].getDiagonalTuplePositions()[preVar.first]) {
-                                addToQueue(prePlaceId);
-                                _partition[prePlaceId].setDiagonalTuplePosition(preVar.first, true);
-                            }
-                        }
+        void PartitionBuilder::markSharedVars(const VariableModifierMap &preVarModifierMap, const VariableModifierMap &postVarModifierMap, uint32_t postPlaceId, uint32_t prePlaceId){
+            for(const auto &preVar : preVarModifierMap){
+                const auto postVar = postVarModifierMap.find(preVar.first);
+                if(postVar == postVarModifierMap.end()) continue;
+
+                bool diagonal = _partition[postPlaceId].isDiagonal();
+                for(const auto &term : postVar->second){
+                    for(const auto &position : term){
+                        diagonal = diagonal || _partition[postPlaceId].getDiagonalTuplePositions()[position.first];
                     }
+                }
+                if(diagonal){
+                    markVarPositions(preVar.second, prePlaceId);
                 }
             }
         }
-        //Check if any of the variables on the preArc was part of a diagonal constraint in the gaurd
-        void PartitionBuilder::checkVarInGuard(const PositionVariableMap &preVarPositionMap, const std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
-            for(const auto &preVar : preVarPositionMap){
-                if(diagonalVars.count(preVar.second)){
-                    if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
-                        _partition[placeId].setDiagonal(true);
-                        break;
-                    } else if(!_partition[placeId].getDiagonalTuplePositions()[preVar.first]) {
-                        addToQueue(placeId);
-                        _partition[placeId].setDiagonalTuplePosition(preVar.first, true);
-                    }
+
+        //Check if any of the variables on the preArc was part of a diagonal constraint in the guard
+        void PartitionBuilder::checkVarInGuard(const VariableModifierMap &preVarModifierMap, const std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
+            for(const auto &preVar : preVarModifierMap){
+                if(diagonalVars.count(preVar.first)){
+                    markVarPositions(preVar.second, placeId);
                 }
             }
         }
@@ -265,6 +330,7 @@ namespace PetriEngine {
             EquivalenceVec newEqVec;
             for(auto& intervalTuple : outIntervals){
                 intervalTuple.simplify();
+                widenDiagonalPositions(intervalTuple, _partition[inArc.place].getDiagonalTuplePositions(), _partition[inArc.place].getEquivalenceClasses().back().type());
                 EquivalenceClass newEqClass(++_eq_id_counter, _partition[inArc.place].getEquivalenceClasses().back().type(), std::move(intervalTuple));
                 newEqVec.push_back_Eqclass(std::move(newEqClass));
             }
@@ -277,6 +343,19 @@ namespace PetriEngine {
             _partition[inArc.place].mergeEqClasses();
         }
 
+        //Collect the terms of a sum, also inside a scalar product as the weights do not matter here
+        static void collectTerms(const ArcExpression_ptr &expr, std::vector<ArcExpression_ptr> &terms){
+            if(const auto *sum = dynamic_cast<const AddExpression*>(expr.get())){
+                for(const auto &term : *sum){
+                    collectTerms(term, terms);
+                }
+            } else if(const auto *product = dynamic_cast<const ScalarProductExpression*>(expr.get())){
+                collectTerms(product->child(), terms);
+            } else {
+                terms.push_back(expr);
+            }
+        }
+
         void PartitionBuilder::handleTransition(const Transition &transition, const uint32_t postPlaceId, const Arc *postArc) {
             VariableModifierMap varModifierMap;
             PositionVariableMap varPositionMap;
@@ -286,7 +365,7 @@ namespace PetriEngine {
 
             Colored::VariableVisitor::get_variables(*postArc->expr, postArcVars, varPositionMap, varModifierMap, true);
 
-            checkVarOnArc(varModifierMap, diagonalVars, postPlaceId, false);
+            checkVarOnArc(varModifierMap, diagonalVars, postPlaceId);
 
             if(transition.guard != nullptr){
                 Colored::VariableVisitor::get_variables(*transition.guard, guardVars);
@@ -294,52 +373,73 @@ namespace PetriEngine {
             // we have to copy here, the following loop has the *potential* to modify _partition[postPlaceId]
             const std::vector<Colored::EquivalenceClass> placePartition = _partition[postPlaceId].getEquivalenceClasses();
 
-            //Partition each of the equivalence classes
-            for(const auto &eqClass : placePartition){
-                auto varMaps = prepareVariables(varModifierMap, eqClass, postArc, postPlaceId);
+            //The terms of the arc can produce colors of different equivalence classes, so handle each term on its own
+            std::vector<ArcExpression_ptr> terms;
+            collectTerms(postArc->expr, terms);
 
-                //If there are variables in the guard, that doesn't come from the postPlace
-                //we give them the full interval
-                for(auto& varMap : varMaps){
-                    for(auto* var : guardVars){
-                        if(varMap.count(var) == 0){
-                            varMap[var].addInterval(var->colorType->getFullInterval());
+            bool constantHandled = false;
+            for(const auto &term : terms){
+                VariableModifierMap termModifierMap;
+                PositionVariableMap termPositionMap;
+                std::set<const PetriEngine::Colored::Variable *> termVars;
+                Colored::VariableVisitor::get_variables(*term, termVars, termPositionMap, termModifierMap, true);
+
+                //Partition each of the equivalence classes
+                for(const auto &eqClass : placePartition){
+                    //Terms without variables do not restrict the input places, so one of them is enough
+                    if(termVars.empty() && constantHandled) break;
+                    //There can be many terms and classes, so the time limit is also checked here
+                    if(std::chrono::high_resolution_clock::now() >= _deadline){
+                        _interrupted = true;
+                        return;
+                    }
+
+                    auto varMaps = prepareVariables(termModifierMap, eqClass, *term, postPlaceId);
+                    if(termVars.empty()) constantHandled = !varMaps.empty();
+
+                    //If there are variables in the guard, that doesn't come from the postPlace
+                    //we give them the full interval
+                    for(auto& varMap : varMaps){
+                        for(auto* var : guardVars){
+                            if(varMap.count(var) == 0){
+                                varMap[var].addInterval(var->colorType->getFullInterval());
+                            }
                         }
                     }
-                }
-                if(transition.guard != nullptr){
-                    Colored::RestrictVisitor::restrict(*transition.guard, varMaps, diagonalVars);
-                }
+                    if(transition.guard != nullptr){
+                        Colored::RestrictVisitor::restrict(*transition.guard, varMaps, diagonalVars);
+                    }
 
-                handleInArcs(transition, diagonalVars, varPositionMap, varMaps, postPlaceId);
+                    handleInArcs(transition, diagonalVars, varModifierMap, varMaps, postPlaceId);
+                }
             }
         }
 
-        void PartitionBuilder::handleInArcs(const Transition &transition, std::set<const Colored::Variable*> &diagonalVars, const PositionVariableMap &varPositionMap, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps, uint32_t postPlaceId){
-            std::unordered_map<uint32_t,PositionVariableMap> placeVariableMap;
+        void PartitionBuilder::handleInArcs(const Transition &transition, std::set<const Colored::Variable*> &diagonalVars, const VariableModifierMap &postVarModifierMap, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps, uint32_t postPlaceId){
+            std::unordered_map<uint32_t,VariableModifierMap> placeVariableMap;
             for(const auto &inArc : transition.input_arcs){
                 //Hack to avoid considering dot places
                 if(_places[inArc.place].type == ColorType::dotInstance()){
                     _partition[inArc.place].setDiagonal(true);
                 }
 
-                if(_partition[inArc.place].isDiagonal()){
-                    continue;
-                }
+                const bool alreadyDiagonal = _partition[inArc.place].isDiagonal();
                 VariableModifierMap preVarModifierMap;
                 PositionVariableMap preVarPositionMap;
                 std::set<const PetriEngine::Colored::Variable *> preArcVars;
                 Colored::VariableVisitor::get_variables(*inArc.expr, preArcVars, preVarPositionMap, preVarModifierMap, true);
-                checkVarOnInputArcs(placeVariableMap, preVarPositionMap, diagonalVars, inArc.place);
-                placeVariableMap[inArc.place] = preVarPositionMap;
+                //Variables shared with a place that is already diagonal must still be marked in the other places
+                checkVarOnInputArcs(placeVariableMap, preVarModifierMap, diagonalVars, inArc.place);
+                placeVariableMap[inArc.place] = preVarModifierMap;
+                if(alreadyDiagonal) continue;
                 if(checkDiagonal(inArc.place)) continue;
 
-                markSharedVars(preVarPositionMap, varPositionMap, postPlaceId, inArc.place);
+                markSharedVars(preVarModifierMap, postVarModifierMap, postPlaceId, inArc.place);
                 if(checkDiagonal(inArc.place)) continue;
-                checkVarOnArc(preVarModifierMap, diagonalVars, inArc.place, true);
+                checkVarOnArc(preVarModifierMap, diagonalVars, inArc.place);
                 if(checkDiagonal(inArc.place)) continue;
 
-                checkVarInGuard(preVarPositionMap, diagonalVars, inArc.place);
+                checkVarInGuard(preVarModifierMap, diagonalVars, inArc.place);
                 if(checkDiagonal(inArc.place)) continue;
 
                 _partition[inArc.place].mergeEqClasses();
@@ -365,6 +465,8 @@ namespace PetriEngine {
         }
 
 
+        //Split the classes of the place by the given classes
+        //Returns true only if a class was really split, otherwise places in a cycle would be handled forever
         bool PartitionBuilder::splitPartition(PetriEngine::Colored::EquivalenceVec equivalenceVec, uint32_t placeId){
             bool split = false;
             if(_partition.empty()){
@@ -383,7 +485,6 @@ namespace PetriEngine {
                     if(!intersection.isEmpty()){
                         _partition[placeId].push_back_Eqclass(intersection);
                         intersection.clear();
-                        split = true;
                     }
                     if(!leftSubtractEc.isEmpty()){
                         _partition[placeId].push_back_Eqclass(leftSubtractEc);
@@ -418,7 +519,7 @@ namespace PetriEngine {
         std::vector<VariableIntervalMap>
         PartitionBuilder::prepareVariables(
                     const VariableModifierMap &varModifierMap,
-                    const EquivalenceClass& eqClass , const Arc *arc, uint32_t placeId){
+                    const EquivalenceClass& eqClass, ArcExpression &expr, uint32_t placeId){
             std::vector<VariableIntervalMap> varMaps;
             varMaps.emplace_back();
             std::unordered_map<uint32_t, ArcIntervals> placeArcIntervals;
@@ -426,7 +527,7 @@ namespace PetriEngine {
             postPlaceFixpoint.constraints = eqClass.intervals();
             ArcIntervals newArcInterval(varModifierMap);
 
-            ArcIntervalVisitor::intervals(*arc->expr, newArcInterval, postPlaceFixpoint);
+            ArcIntervalVisitor::intervals(expr, newArcInterval, postPlaceFixpoint);
             placeArcIntervals[placeId] = std::move(newArcInterval);
             _interval_generator.getVarIntervals(varMaps, placeArcIntervals);
 

@@ -63,7 +63,9 @@ namespace PetriEngine {
                                 }
                             }
                         }
-                        intervalSubRes = std::move(newIntervals);                              
+                        intervalSubRes = std::move(newIntervals);
+                        // covered by the other intervals together, so nothing remains
+                        if(intervalSubRes.empty()) break;
                     }
                 }
                 for(const auto& interval : intervalSubRes){

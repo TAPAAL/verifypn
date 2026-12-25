@@ -620,3 +620,137 @@ BOOST_AUTO_TEST_CASE(PartitioningRepeatedVariableDownstreamPlace, * utf::timeout
         singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
     );
 }
+
+// Launchpad bug #2193385: a variable in a term of an arc other than the last one
+// (e.g. a in 1'(a, E) + 1'(b, S)) that is shared with another input arc must be
+// diagonal in both places.
+BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_shared_variable_in_first_term.pnml",
+        "/models/partitioning_shared_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with the multi-term arc being an output arc to a diagonal place.
+BOOST_AUTO_TEST_CASE(PartitioningOutputVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_output_variable_in_first_term.pnml",
+        "/models/partitioning_output_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with the variable being compared to another one in the guard.
+BOOST_AUTO_TEST_CASE(PartitioningGuardVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_guard_variable_in_first_term.pnml",
+        "/models/partitioning_guard_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// A variable shared with an input place that is diagonal from the start (here because
+// of an inhibitor arc) must still be diagonal in the other input places.
+BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInhibitedPlace, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_shared_variable_inhibited_place.pnml",
+        "/models/partitioning_shared_variable_inhibited_place.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A tuple position can become diagonal after the place has been split into classes that
+// differ in that position. The classes must then be rebuilt so that they do not overlap.
+BOOST_AUTO_TEST_CASE(PartitioningLateDiagonalOutput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_late_diagonal_output.pnml",
+        "/models/partitioning_late_diagonal_output.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same, where the position becomes diagonal because of an output arc: the place must be
+// handled again for its other transitions.
+BOOST_AUTO_TEST_CASE(PartitioningLateDiagonalRequeued, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_late_diagonal_requeued.pnml",
+        "/models/partitioning_late_diagonal_requeued.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A guard that restricts a diagonal position may not hide that a class has to be split.
+BOOST_AUTO_TEST_CASE(PartitioningDiagonalGuard, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_diagonal_guard.pnml",
+        "/models/partitioning_diagonal_guard.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Subtracting several intervals that together cover an interval must leave nothing of it.
+BOOST_AUTO_TEST_CASE(PartitioningSplitCoveredInterval, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_split_covered_interval.pnml",
+        "/models/partitioning_split_covered_interval.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A place without tuples that becomes diagonal because of an output arc must be handled again.
+BOOST_AUTO_TEST_CASE(PartitioningDiagonalOutputPlace, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_diagonal_output_place.pnml",
+        "/models/partitioning_diagonal_output_place.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Partitioning must finish when a transition moves tokens within a place. If it does not, each
+// run with partitioning takes until the partitioning time limit and the test times out.
+BOOST_AUTO_TEST_CASE(PartitioningCycle, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_cycle.pnml",
+        "/models/partitioning_cycle.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Classes that are not finished when the partitioning time limit is reached may not be used.
+BOOST_AUTO_TEST_CASE(PartitioningTimeLimit, * utf::timeout(2)) {
+    const uint32_t reduceTimeout = 5;
+    const int32_t partitionTimeout = 0;
+    auto [pn, conditions, qstrings] = load_pn("/models/partitioning_time_limit.pnml",
+        "/models/partitioning_time_limit.xml", {0}, TemporalLogic::CTL, false, true, false, false, false,
+        reduceTimeout, partitionTimeout);
+    singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)(std::move(pn), conditions, false, 0);
+}
+
+// The terms of an output arc can produce colors of different equivalence classes. The input
+// places must be split by each of these classes.
+BOOST_AUTO_TEST_CASE(PartitioningTermsInDifferentClasses, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_terms_in_different_classes.pnml",
+        "/models/partitioning_terms_in_different_classes.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same, where the terms are inside a scalar product.
+BOOST_AUTO_TEST_CASE(PartitioningTermsInScalarProduct, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_terms_in_scalar_product.pnml",
+        "/models/partitioning_terms_in_scalar_product.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same, where the terms are written as several colors in one numberof.
+BOOST_AUTO_TEST_CASE(PartitioningNumberOfWithTwoColors, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_numberof_with_two_colors.pnml",
+        "/models/partitioning_numberof_with_two_colors.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
