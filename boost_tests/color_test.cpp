@@ -745,3 +745,12 @@ BOOST_AUTO_TEST_CASE(PartitioningTermsInScalarProduct, * utf::timeout(2)) {
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// Same, where the terms are written as several colors in one numberof.
+BOOST_AUTO_TEST_CASE(PartitioningNumberOfWithTwoColors, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_numberof_with_two_colors.pnml",
+        "/models/partitioning_numberof_with_two_colors.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
