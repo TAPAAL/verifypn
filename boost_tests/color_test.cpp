@@ -620,3 +620,44 @@ BOOST_AUTO_TEST_CASE(PartitioningRepeatedVariableDownstreamPlace, * utf::timeout
         singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
     );
 }
+
+// a and b occur in terms of the same weight, but T reads 1'(a, E) + 1'(b, W), so they cannot be swapped.
+BOOST_AUTO_TEST_CASE(SymmetricVariablesAsymmetricInput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/symmetric_variables_asymmetric_input.pnml",
+        "/models/symmetric_variables_asymmetric_input.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// T reads 1'a + 1'b, but produces 1'(a, b), so a and b cannot be swapped.
+BOOST_AUTO_TEST_CASE(SymmetricVariablesAsymmetricOutput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/symmetric_variables_asymmetric_output.pnml",
+        "/models/symmetric_variables_asymmetric_output.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// T reads and produces 1'a + 1'b, so one of the bindings (E, W) and (W, E) is enough.
+BOOST_AUTO_TEST_CASE(SymmetricVariablesInterchangeable, * utf::timeout(2)) {
+    const std::string model("/models/symmetric_variables_interchangeable.pnml");
+    const std::string query("/models/symmetric_variables_interchangeable.xml");
+    const std::set<size_t> qnums{0};
+    auto numberOfTransitions = [&](bool symmetry) {
+        auto [pn, conditions, qstrings] = load_pn(model.data(), query.data(), qnums, TemporalLogic::CTL,
+                                                  false, false, symmetry, true, false);
+        return pn->numberOfTransitions();
+    };
+    BOOST_REQUIRE_EQUAL(numberOfTransitions(false), numberOfTransitions(true) + 1);
+    runReachabilityMatrixTest(model, query, singleQueryExpect(Reachability::ResultPrinter::Satisfied));
+}
+
+// a and b can be swapped on the input and output arcs of T, but only a is on its inhibitor arc.
+BOOST_AUTO_TEST_CASE(SymmetricVariablesInhibitorArc, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/symmetric_variables_inhibitor_arc.pnml",
+        "/models/symmetric_variables_inhibitor_arc.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
