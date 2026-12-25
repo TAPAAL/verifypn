@@ -641,6 +641,15 @@ BOOST_AUTO_TEST_CASE(PartitioningOutputVariableInFirstTerm, * utf::timeout(2)) {
     );
 }
 
+// Same bug, with the variable being compared to another one in the guard.
+BOOST_AUTO_TEST_CASE(PartitioningGuardVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_guard_variable_in_first_term.pnml",
+        "/models/partitioning_guard_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
 // A variable shared with an input place that is diagonal from the start (here because
 // of an inhibitor arc) must still be diagonal in the other input places.
 BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInhibitedPlace, * utf::timeout(2)) {
