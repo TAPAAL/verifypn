@@ -152,6 +152,7 @@ namespace PetriEngine {
                 if(positions.size() > 1) {
                     diagonalVars.insert(varModMap.first);
                     if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
+                        if(!_partition[placeId].isDiagonal()) addToQueue(placeId);
                         _partition[placeId].setDiagonal(true);
                     } else {
                         for(auto pos : positions){

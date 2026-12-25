@@ -697,3 +697,12 @@ BOOST_AUTO_TEST_CASE(PartitioningSplitCoveredInterval, * utf::timeout(2)) {
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// A place without tuples that becomes diagonal because of an output arc must be handled again.
+BOOST_AUTO_TEST_CASE(PartitioningDiagonalOutputPlace, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_diagonal_output_place.pnml",
+        "/models/partitioning_diagonal_output_place.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
