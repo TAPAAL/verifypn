@@ -659,3 +659,41 @@ BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInhibitedPlace, * utf::timeout(2)
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// A tuple position can become diagonal after the place has been split into classes that
+// differ in that position. The classes must then be rebuilt so that they do not overlap.
+BOOST_AUTO_TEST_CASE(PartitioningLateDiagonalOutput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_late_diagonal_output.pnml",
+        "/models/partitioning_late_diagonal_output.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same, where the position becomes diagonal because of an output arc: the place must be
+// handled again for its other transitions.
+BOOST_AUTO_TEST_CASE(PartitioningLateDiagonalRequeued, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_late_diagonal_requeued.pnml",
+        "/models/partitioning_late_diagonal_requeued.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A guard that restricts a diagonal position may not hide that a class has to be split.
+BOOST_AUTO_TEST_CASE(PartitioningDiagonalGuard, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_diagonal_guard.pnml",
+        "/models/partitioning_diagonal_guard.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Subtracting several intervals that together cover an interval must leave nothing of it.
+BOOST_AUTO_TEST_CASE(PartitioningSplitCoveredInterval, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_split_covered_interval.pnml",
+        "/models/partitioning_split_covered_interval.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}

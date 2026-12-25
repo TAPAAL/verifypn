@@ -1,0 +1,376 @@
+<?xml version="1.0" ?>
+<pnml xmlns="http://www.pnml.org/version-2009/grammar/pnml">
+  <net id="n" type="http://www.pnml.org/version-2009/grammar/symmetricnet">
+    <declaration>
+      <structure>
+        <declarations>
+          <namedsort id="dot" name="dot">
+            <dot/>
+          </namedsort>
+          <namedsort id="Dir" name="Dir">
+            <cyclicenumeration>
+              <feconstant id="E" name="E"/>
+              <feconstant id="W" name="W"/>
+              <feconstant id="S" name="S"/>
+              <feconstant id="N" name="N"/>
+            </cyclicenumeration>
+          </namedsort>
+          <namedsort id="DirDir" name="DirDir">
+            <productsort>
+              <usersort declaration="Dir"/>
+              <usersort declaration="Dir"/>
+            </productsort>
+          </namedsort>
+          <variabledecl id="a" name="a">
+            <usersort declaration="Dir"/>
+          </variabledecl>
+          <variabledecl id="b" name="b">
+            <usersort declaration="Dir"/>
+          </variabledecl>
+        </declarations>
+      </structure>
+    </declaration>
+    <page id="pg">
+      <place id="P">
+        <name>
+          <text>P</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="DirDir"/>
+          </structure>
+        </type>
+        <hlinitialMarking>
+          <structure>
+            <add>
+              <subterm>
+                <numberof>
+                  <subterm>
+                    <numberconstant value="1">
+                      <positive/>
+                    </numberconstant>
+                  </subterm>
+                  <subterm>
+                    <tuple>
+                      <subterm>
+                        <useroperator declaration="S"/>
+                      </subterm>
+                      <subterm>
+                        <useroperator declaration="N"/>
+                      </subterm>
+                    </tuple>
+                  </subterm>
+                </numberof>
+              </subterm>
+              <subterm>
+                <numberof>
+                  <subterm>
+                    <numberconstant value="1">
+                      <positive/>
+                    </numberconstant>
+                  </subterm>
+                  <subterm>
+                    <tuple>
+                      <subterm>
+                        <useroperator declaration="N"/>
+                      </subterm>
+                      <subterm>
+                        <useroperator declaration="N"/>
+                      </subterm>
+                    </tuple>
+                  </subterm>
+                </numberof>
+              </subterm>
+            </add>
+          </structure>
+        </hlinitialMarking>
+      </place>
+      <place id="A">
+        <name>
+          <text>A</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="Dir"/>
+          </structure>
+        </type>
+      </place>
+      <place id="Q0">
+        <name>
+          <text>Q0</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="Dir"/>
+          </structure>
+        </type>
+      </place>
+      <place id="Q1">
+        <name>
+          <text>Q1</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="Dir"/>
+          </structure>
+        </type>
+      </place>
+      <place id="Goal">
+        <name>
+          <text>Goal</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="dot"/>
+          </structure>
+        </type>
+      </place>
+      <transition id="T0">
+        <name>
+          <text>T0</text>
+        </name>
+        <condition>
+          <structure>
+            <equality>
+              <subterm>
+                <variable refvariable="a"/>
+              </subterm>
+              <subterm>
+                <useroperator declaration="N"/>
+              </subterm>
+            </equality>
+          </structure>
+        </condition>
+      </transition>
+      <transition id="U1">
+        <name>
+          <text>U1</text>
+        </name>
+      </transition>
+      <transition id="U0">
+        <name>
+          <text>U0</text>
+        </name>
+      </transition>
+      <transition id="D">
+        <name>
+          <text>D</text>
+        </name>
+      </transition>
+      <transition id="T1">
+        <name>
+          <text>T1</text>
+        </name>
+        <condition>
+          <structure>
+            <equality>
+              <subterm>
+                <variable refvariable="a"/>
+              </subterm>
+              <subterm>
+                <useroperator declaration="W"/>
+              </subterm>
+            </equality>
+          </structure>
+        </condition>
+      </transition>
+      <arc id="a0" source="U1" target="Goal">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="dot"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a1" source="P" target="T0">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <tuple>
+                  <subterm>
+                    <variable refvariable="a"/>
+                  </subterm>
+                  <subterm>
+                    <variable refvariable="b"/>
+                  </subterm>
+                </tuple>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a2" source="P" target="T1">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <tuple>
+                  <subterm>
+                    <variable refvariable="a"/>
+                  </subterm>
+                  <subterm>
+                    <variable refvariable="b"/>
+                  </subterm>
+                </tuple>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a3" source="U0" target="Goal">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="dot"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a4" source="D" target="Goal">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="dot"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a5" source="T1" target="Q1">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <variable refvariable="b"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a6" source="Q1" target="U1">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="W"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a7" source="T0" target="Q0">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <variable refvariable="b"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a8" source="P" target="D">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <tuple>
+                  <subterm>
+                    <variable refvariable="a"/>
+                  </subterm>
+                  <subterm>
+                    <variable refvariable="b"/>
+                  </subterm>
+                </tuple>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a9" source="Q0" target="U0">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="N"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a10" source="A" target="D">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <variable refvariable="a"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+    </page>
+  </net>
+</pnml>

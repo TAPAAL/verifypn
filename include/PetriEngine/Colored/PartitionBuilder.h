@@ -61,6 +61,7 @@ namespace PetriEngine {
                 void handleLeafTransitions();
 
                 void addToQueue(uint32_t placeId);
+                void markPosition(uint32_t placeId, uint32_t position);
 
                 bool checkTupleDiagonal(uint32_t placeId);
                 bool checkDiagonal(uint32_t placeId);
@@ -69,7 +70,7 @@ namespace PetriEngine {
 
                 void applyNewIntervals(const Arc &inArc, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps);
 
-                void checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc);
+                void checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId);
 
                 void markVarPositions(const VariableModifierMap::mapped_type &varTerms, uint32_t placeId);
 
