@@ -620,3 +620,42 @@ BOOST_AUTO_TEST_CASE(PartitioningRepeatedVariableDownstreamPlace, * utf::timeout
         singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
     );
 }
+
+// Launchpad bug #2193385: a variable in a term of an arc other than the last one
+// (e.g. a in 1'(a, E) + 1'(b, S)) that is shared with another input arc must be
+// diagonal in both places.
+BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_shared_variable_in_first_term.pnml",
+        "/models/partitioning_shared_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with the multi-term arc being an output arc to a diagonal place.
+BOOST_AUTO_TEST_CASE(PartitioningOutputVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_output_variable_in_first_term.pnml",
+        "/models/partitioning_output_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with the variable being compared to another one in the guard.
+BOOST_AUTO_TEST_CASE(PartitioningGuardVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_guard_variable_in_first_term.pnml",
+        "/models/partitioning_guard_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// A variable shared with an input place that is diagonal from the start (here because
+// of an inhibitor arc) must still be diagonal in the other input places.
+BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInhibitedPlace, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_shared_variable_inhibited_place.pnml",
+        "/models/partitioning_shared_variable_inhibited_place.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
