@@ -726,3 +726,22 @@ BOOST_AUTO_TEST_CASE(PartitioningTimeLimit, * utf::timeout(2)) {
         reduceTimeout, partitionTimeout);
     singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)(std::move(pn), conditions, false, 0);
 }
+
+// The terms of an output arc can produce colors of different equivalence classes. The input
+// places must be split by each of these classes.
+BOOST_AUTO_TEST_CASE(PartitioningTermsInDifferentClasses, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_terms_in_different_classes.pnml",
+        "/models/partitioning_terms_in_different_classes.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same, where the terms are inside a scalar product.
+BOOST_AUTO_TEST_CASE(PartitioningTermsInScalarProduct, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_terms_in_scalar_product.pnml",
+        "/models/partitioning_terms_in_scalar_product.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}

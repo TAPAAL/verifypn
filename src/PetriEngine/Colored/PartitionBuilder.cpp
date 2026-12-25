@@ -64,11 +64,13 @@ namespace PetriEngine {
 
         bool PartitionBuilder::compute(int32_t timeout, const std::unordered_map<uint32_t, std::set<uint32_t>>& queryColors) {
             const auto start = std::chrono::high_resolution_clock::now();
+            _deadline = start + std::chrono::seconds(timeout);
+            _interrupted = false;
             init(queryColors);
             handleLeafTransitions();
             auto end = std::chrono::high_resolution_clock::now();
 
-            while(!_placeQueue.empty() && timeout > 0 && std::chrono::duration_cast<std::chrono::seconds>(end - start).count() < timeout){
+            while(!_placeQueue.empty() && !_interrupted && timeout > 0 && std::chrono::duration_cast<std::chrono::seconds>(end - start).count() < timeout){
                 auto placeId = _placeQueue.back();
                 _placeQueue.pop_back();
                 _inQueue[placeId] = false;
@@ -90,7 +92,7 @@ namespace PetriEngine {
                 }
                 end = std::chrono::high_resolution_clock::now();
             }
-            if(_placeQueue.empty())
+            if(_placeQueue.empty() && !_interrupted)
             {
                 end = std::chrono::high_resolution_clock::now();
                 _computed = true;
@@ -341,6 +343,19 @@ namespace PetriEngine {
             _partition[inArc.place].mergeEqClasses();
         }
 
+        //Collect the terms of a sum, also inside a scalar product as the weights do not matter here
+        static void collectTerms(const ArcExpression_ptr &expr, std::vector<ArcExpression_ptr> &terms){
+            if(const auto *sum = dynamic_cast<const AddExpression*>(expr.get())){
+                for(const auto &term : *sum){
+                    collectTerms(term, terms);
+                }
+            } else if(const auto *product = dynamic_cast<const ScalarProductExpression*>(expr.get())){
+                collectTerms(product->child(), terms);
+            } else {
+                terms.push_back(expr);
+            }
+        }
+
         void PartitionBuilder::handleTransition(const Transition &transition, const uint32_t postPlaceId, const Arc *postArc) {
             VariableModifierMap varModifierMap;
             PositionVariableMap varPositionMap;
@@ -358,24 +373,45 @@ namespace PetriEngine {
             // we have to copy here, the following loop has the *potential* to modify _partition[postPlaceId]
             const std::vector<Colored::EquivalenceClass> placePartition = _partition[postPlaceId].getEquivalenceClasses();
 
-            //Partition each of the equivalence classes
-            for(const auto &eqClass : placePartition){
-                auto varMaps = prepareVariables(varModifierMap, eqClass, postArc, postPlaceId);
+            //The terms of the arc can produce colors of different equivalence classes, so handle each term on its own
+            std::vector<ArcExpression_ptr> terms;
+            collectTerms(postArc->expr, terms);
 
-                //If there are variables in the guard, that doesn't come from the postPlace
-                //we give them the full interval
-                for(auto& varMap : varMaps){
-                    for(auto* var : guardVars){
-                        if(varMap.count(var) == 0){
-                            varMap[var].addInterval(var->colorType->getFullInterval());
+            bool constantHandled = false;
+            for(const auto &term : terms){
+                VariableModifierMap termModifierMap;
+                PositionVariableMap termPositionMap;
+                std::set<const PetriEngine::Colored::Variable *> termVars;
+                Colored::VariableVisitor::get_variables(*term, termVars, termPositionMap, termModifierMap, true);
+
+                //Partition each of the equivalence classes
+                for(const auto &eqClass : placePartition){
+                    //Terms without variables do not restrict the input places, so one of them is enough
+                    if(termVars.empty() && constantHandled) break;
+                    //There can be many terms and classes, so the time limit is also checked here
+                    if(std::chrono::high_resolution_clock::now() >= _deadline){
+                        _interrupted = true;
+                        return;
+                    }
+
+                    auto varMaps = prepareVariables(termModifierMap, eqClass, *term, postPlaceId);
+                    if(termVars.empty()) constantHandled = !varMaps.empty();
+
+                    //If there are variables in the guard, that doesn't come from the postPlace
+                    //we give them the full interval
+                    for(auto& varMap : varMaps){
+                        for(auto* var : guardVars){
+                            if(varMap.count(var) == 0){
+                                varMap[var].addInterval(var->colorType->getFullInterval());
+                            }
                         }
                     }
-                }
-                if(transition.guard != nullptr){
-                    Colored::RestrictVisitor::restrict(*transition.guard, varMaps, diagonalVars);
-                }
+                    if(transition.guard != nullptr){
+                        Colored::RestrictVisitor::restrict(*transition.guard, varMaps, diagonalVars);
+                    }
 
-                handleInArcs(transition, diagonalVars, varModifierMap, varMaps, postPlaceId);
+                    handleInArcs(transition, diagonalVars, varModifierMap, varMaps, postPlaceId);
+                }
             }
         }
 
@@ -483,7 +519,7 @@ namespace PetriEngine {
         std::vector<VariableIntervalMap>
         PartitionBuilder::prepareVariables(
                     const VariableModifierMap &varModifierMap,
-                    const EquivalenceClass& eqClass , const Arc *arc, uint32_t placeId){
+                    const EquivalenceClass& eqClass, ArcExpression &expr, uint32_t placeId){
             std::vector<VariableIntervalMap> varMaps;
             varMaps.emplace_back();
             std::unordered_map<uint32_t, ArcIntervals> placeArcIntervals;
@@ -491,7 +527,7 @@ namespace PetriEngine {
             postPlaceFixpoint.constraints = eqClass.intervals();
             ArcIntervals newArcInterval(varModifierMap);
 
-            ArcIntervalVisitor::intervals(*arc->expr, newArcInterval, postPlaceFixpoint);
+            ArcIntervalVisitor::intervals(expr, newArcInterval, postPlaceFixpoint);
             placeArcIntervals[placeId] = std::move(newArcInterval);
             _interval_generator.getVarIntervals(varMaps, placeArcIntervals);
 

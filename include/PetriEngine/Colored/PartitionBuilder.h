@@ -1,3 +1,4 @@
+#include <chrono>
 #include <unordered_map>
 #include <set>
 #include "ColoredNetStructures.h"
@@ -49,6 +50,8 @@ namespace PetriEngine {
                 std::vector<uint32_t> _placeQueue;
                 bool _computed = false;
                 double _time = 0;
+                std::chrono::high_resolution_clock::time_point _deadline;
+                bool _interrupted = false; // the time limit was reached while handling a transition
                 const std::vector<Colored::ColorFixpoint> *_fixed_point = nullptr;
 
                 void init(const std::unordered_map<uint32_t, std::set<uint32_t>>& queryColors);
@@ -82,7 +85,7 @@ namespace PetriEngine {
 
                 std::vector<VariableIntervalMap> prepareVariables(
                             const VariableModifierMap &varModifierMap,
-                            const EquivalenceClass& eqClass , const Arc *postArc, uint32_t placeId);
+                            const EquivalenceClass& eqClass, ArcExpression &expr, uint32_t placeId);
 
                 bool findOverlap(const EquivalenceVec &equivalenceVec1,const EquivalenceVec &equivalenceVec2, uint32_t &overlap1, uint32_t &overlap2, EquivalenceClass &intersection);
 
