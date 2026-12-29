@@ -86,7 +86,7 @@ namespace PetriEngine {
 
         //Add color ids of diagonal positions as we represent partitions with diagonal postitions
         //as a single equivalence class to save space, but they should not be partition together
-        const uint32_t EquivalenceVec::getUniqueIdForColor(const Colored::Color *color) const {
+        uint64_t EquivalenceVec::getUniqueIdForColor(const Colored::Color *color) const {
             PetriEngine::Colored::EquivalenceClass *eqClass = _colorEQClassMap.find(color)->second;
 
             std::vector<uint32_t> colorTupleIds;
@@ -103,7 +103,8 @@ namespace PetriEngine {
             }
 
             if(hasDiagonalPositions){
-                return eqClass->id() + color->getColorType()->getColor(newColorTupleIds)->getId();
+                // Scale the class id, otherwise two different places could get the same id
+                return uint64_t{eqClass->id()} * color->getColorType()->size() + color->getColorType()->getColor(newColorTupleIds)->getId();
             }
 
             return eqClass->id();
