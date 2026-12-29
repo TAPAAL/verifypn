@@ -712,16 +712,15 @@ ArcExpression_ptr PNMLParser::parseNumberOfExpression(rapidxml::xml_node<>* elem
     std::vector<ArcExpression_ptr> result;
     std::vector<size_t> indexes(constituents.size(), 0);
     do {
-        std::vector<ColorExpression_ptr> elements;
         size_t li = 0;
         for(size_t i = 0; i < constituents.size(); ++i)
         {
-            elements.emplace_back(constituents[i][indexes[i]]);
+            // one term per color, as the analyses of the net expect a term to have a single color
+            std::vector<ColorExpression_ptr> color{constituents[i][indexes[i]]};
+            result.emplace_back(std::make_shared<NumberOfExpression>(std::move(color), number));
             if(indexes[i] + 1 < constituents[i].size()) // remember last index that can increment
                 li = i;
         }
-        result.emplace_back(std::make_shared<NumberOfExpression>(std::move(elements), number));
-
         ++indexes[li];
         std::fill(indexes.begin() + li + 1, indexes.end(), 0);
     } while(indexes[0] < constituents[0].size());
