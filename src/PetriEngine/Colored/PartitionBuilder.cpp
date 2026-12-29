@@ -164,69 +164,66 @@ namespace PetriEngine {
                 }
             }
         }
-        //Check if the variales on this preArc also appear on other preArcs for the transition
-        //and mark them as diagonal if they do
-        void PartitionBuilder::checkVarOnInputArcs(const std::unordered_map<uint32_t,PositionVariableMap> &placeVariableMap, const PositionVariableMap &preVarPositionMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
-            for(const auto &placeVariables : placeVariableMap){
-                for(const auto &variable : preVarPositionMap){
-                    for(const auto &varPosition : placeVariables.second){
-                        if(varPosition.second == variable.second){
-                            diagonalVars.insert(variable.second);
-                            if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
-                                _partition[placeId].setDiagonal(true);
-                            } else if(!_partition[placeId].getDiagonalTuplePositions()[variable.first]) {
-                                addToQueue(placeId);
-                                _partition[placeId].setDiagonalTuplePosition(variable.first,  true);
-                            }
-
-                            if(_partition[placeVariables.first].getEquivalenceClasses().back().type()->productSize() == 1){
-                                _partition[placeVariables.first].setDiagonal(true);
-                                addToQueue(placeVariables.first);
-                            } else if(!_partition[placeVariables.first].getDiagonalTuplePositions()[varPosition.first]) {
-                                addToQueue(placeVariables.first);
-                                _partition[placeVariables.first].setDiagonalTuplePosition(varPosition.first, true);
-                            }
-                            break;
-                        }
+        //Mark all positions that a variable occupies on an arc, in any of the terms of the arc,
+        //as diagonal in the connected place
+        //If the place does not have a product colortype mark the whole place as diagonal
+        void PartitionBuilder::markVarPositions(const VariableModifierMap::mapped_type &varTerms, uint32_t placeId){
+            auto& partition = _partition[placeId];
+            if(partition.isDiagonal()) return;
+            if(partition.getEquivalenceClasses().back().type()->productSize() == 1){
+                partition.setDiagonal(true);
+                addToQueue(placeId);
+                return;
+            }
+            for(const auto &term : varTerms){
+                for(const auto &position : term){
+                    if(!partition.getDiagonalTuplePositions()[position.first]){
+                        partition.setDiagonalTuplePosition(position.first, true);
+                        addToQueue(placeId);
                     }
-                    if(_partition[placeId].isDiagonal()){
-                        break;
-                    }
-                }
-                if(_partition[placeId].isDiagonal()){
-                    break;
                 }
             }
         }
+
+        //Check if the variables on this preArc also appear on other preArcs for the transition
+        //and mark them as diagonal if they do
+        void PartitionBuilder::checkVarOnInputArcs(const std::unordered_map<uint32_t,VariableModifierMap> &placeVariableMap, const VariableModifierMap &preVarModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
+            for(const auto &placeVariables : placeVariableMap){
+                for(const auto &preVar : preVarModifierMap){
+                    const auto otherVar = placeVariables.second.find(preVar.first);
+                    if(otherVar != placeVariables.second.end()){
+                        diagonalVars.insert(preVar.first);
+                        markVarPositions(preVar.second, placeId);
+                        markVarPositions(otherVar->second, placeVariables.first);
+                    }
+                }
+            }
+        }
+
         //Check if the preArc share variables with the postArc and mark diagonal if the
         //variable positions are diagonal in the post place
-        void PartitionBuilder::markSharedVars(const PositionVariableMap &preVarPositionMap, const PositionVariableMap &varPositionMap, uint32_t postPlaceId, uint32_t prePlaceId){
-            for(const auto &preVar : preVarPositionMap){
-                for(const auto &postVar : varPositionMap){
-                    if(preVar.second == postVar.second){
-                        if(_partition[postPlaceId].isDiagonal() || _partition[postPlaceId].getDiagonalTuplePositions()[postVar.first]){
-                            if(_partition[prePlaceId].getEquivalenceClasses().back().type()->productSize() == 1){
-                                _partition[prePlaceId].setDiagonal(true);
-                            } else if(!_partition[prePlaceId].getDiagonalTuplePositions()[preVar.first]) {
-                                addToQueue(prePlaceId);
-                                _partition[prePlaceId].setDiagonalTuplePosition(preVar.first, true);
-                            }
-                        }
+        void PartitionBuilder::markSharedVars(const VariableModifierMap &preVarModifierMap, const VariableModifierMap &postVarModifierMap, uint32_t postPlaceId, uint32_t prePlaceId){
+            for(const auto &preVar : preVarModifierMap){
+                const auto postVar = postVarModifierMap.find(preVar.first);
+                if(postVar == postVarModifierMap.end()) continue;
+
+                bool diagonal = _partition[postPlaceId].isDiagonal();
+                for(const auto &term : postVar->second){
+                    for(const auto &position : term){
+                        diagonal = diagonal || _partition[postPlaceId].getDiagonalTuplePositions()[position.first];
                     }
+                }
+                if(diagonal){
+                    markVarPositions(preVar.second, prePlaceId);
                 }
             }
         }
-        //Check if any of the variables on the preArc was part of a diagonal constraint in the gaurd
-        void PartitionBuilder::checkVarInGuard(const PositionVariableMap &preVarPositionMap, const std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
-            for(const auto &preVar : preVarPositionMap){
-                if(diagonalVars.count(preVar.second)){
-                    if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
-                        _partition[placeId].setDiagonal(true);
-                        break;
-                    } else if(!_partition[placeId].getDiagonalTuplePositions()[preVar.first]) {
-                        addToQueue(placeId);
-                        _partition[placeId].setDiagonalTuplePosition(preVar.first, true);
-                    }
+
+        //Check if any of the variables on the preArc was part of a diagonal constraint in the guard
+        void PartitionBuilder::checkVarInGuard(const VariableModifierMap &preVarModifierMap, const std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId){
+            for(const auto &preVar : preVarModifierMap){
+                if(diagonalVars.count(preVar.first)){
+                    markVarPositions(preVar.second, placeId);
                 }
             }
         }
@@ -311,35 +308,35 @@ namespace PetriEngine {
                     Colored::RestrictVisitor::restrict(*transition.guard, varMaps, diagonalVars);
                 }
 
-                handleInArcs(transition, diagonalVars, varPositionMap, varMaps, postPlaceId);
+                handleInArcs(transition, diagonalVars, varModifierMap, varMaps, postPlaceId);
             }
         }
 
-        void PartitionBuilder::handleInArcs(const Transition &transition, std::set<const Colored::Variable*> &diagonalVars, const PositionVariableMap &varPositionMap, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps, uint32_t postPlaceId){
-            std::unordered_map<uint32_t,PositionVariableMap> placeVariableMap;
+        void PartitionBuilder::handleInArcs(const Transition &transition, std::set<const Colored::Variable*> &diagonalVars, const VariableModifierMap &postVarModifierMap, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps, uint32_t postPlaceId){
+            std::unordered_map<uint32_t,VariableModifierMap> placeVariableMap;
             for(const auto &inArc : transition.input_arcs){
                 //Hack to avoid considering dot places
                 if(_places[inArc.place].type == ColorType::dotInstance()){
                     _partition[inArc.place].setDiagonal(true);
                 }
 
-                if(_partition[inArc.place].isDiagonal()){
-                    continue;
-                }
+                const bool alreadyDiagonal = _partition[inArc.place].isDiagonal();
                 VariableModifierMap preVarModifierMap;
                 PositionVariableMap preVarPositionMap;
                 std::set<const PetriEngine::Colored::Variable *> preArcVars;
                 Colored::VariableVisitor::get_variables(*inArc.expr, preArcVars, preVarPositionMap, preVarModifierMap, true);
-                checkVarOnInputArcs(placeVariableMap, preVarPositionMap, diagonalVars, inArc.place);
-                placeVariableMap[inArc.place] = preVarPositionMap;
+                //Variables shared with a place that is already diagonal must still be marked in the other places
+                checkVarOnInputArcs(placeVariableMap, preVarModifierMap, diagonalVars, inArc.place);
+                placeVariableMap[inArc.place] = preVarModifierMap;
+                if(alreadyDiagonal) continue;
                 if(checkDiagonal(inArc.place)) continue;
 
-                markSharedVars(preVarPositionMap, varPositionMap, postPlaceId, inArc.place);
+                markSharedVars(preVarModifierMap, postVarModifierMap, postPlaceId, inArc.place);
                 if(checkDiagonal(inArc.place)) continue;
                 checkVarOnArc(preVarModifierMap, diagonalVars, inArc.place, true);
                 if(checkDiagonal(inArc.place)) continue;
 
-                checkVarInGuard(preVarPositionMap, diagonalVars, inArc.place);
+                checkVarInGuard(preVarModifierMap, diagonalVars, inArc.place);
                 if(checkDiagonal(inArc.place)) continue;
 
                 _partition[inArc.place].mergeEqClasses();
