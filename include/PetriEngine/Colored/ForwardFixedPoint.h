@@ -57,7 +57,7 @@ namespace PetriEngine {
             std::vector<Colored::ColorFixpoint> _placeColorFixpoints;
             const PartitionBuilder& _partition;
             std::unordered_map<uint32_t, Colored::ArcIntervals> setupTransitionVars(size_t tid) const;
-            void processInputArcs(const Colored::Transition& transition, uint32_t currentPlaceId, uint32_t transitionId, bool &transitionActivated, uint32_t max_intervals);
+            void processInputArcs(const Colored::Transition& transition, uint32_t transitionId, bool &transitionActivated, uint32_t max_intervals);
             void processOutputArcs(const Colored::Transition& transition, size_t transition_id);
             Colored::interval_vector_t getUnboundVarIntervals(const Colored::Transition& transition, const Colored::Arc& arc, const Colored::Variable* var) const;
             void removeInvalidVarmaps(size_t tid);

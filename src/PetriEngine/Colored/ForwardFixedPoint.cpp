@@ -169,11 +169,15 @@ namespace PetriEngine {
                     processOutputArcs(transitions[transitionId], transitionId);
                 }
 
-                while (!_placeFixpointQueue.empty()) {
-                    //Reduce max interval once timeout passes
+                //Reduce max interval once timeout passes
+                const auto reduceMaxIntervals = [&]() {
                     if (maxIntervals > maxIntervalsReduced && timeout > 0 && std::chrono::duration_cast<std::chrono::seconds>(end - reduceTimer).count() >= timeout) {
                         maxIntervals = maxIntervalsReduced;
                     }
+                };
+
+                while (!_placeFixpointQueue.empty()) {
+                    reduceMaxIntervals();
 
                     uint32_t currentPlaceId = _placeFixpointQueue.back();
                     _placeFixpointQueue.pop_back();
@@ -182,14 +186,14 @@ namespace PetriEngine {
                     for (auto transitionId : places[currentPlaceId]._post) {
                         const Colored::Transition& transition = _builder.transitions()[transitionId];
                         // Skip transitions that cannot add anything new,
-                        // such as transitions with only constants on their arcs that have been processed once
+                        // such as transitions with only constants on their output arcs that have been processed once
                         assert(transitionId < _builder.transitions().size());
                         assert(transitionId < _considered.size());
                         if (_considered[transitionId]) continue;
                         bool transitionActivated = true;
                         _transition_variable_maps[transitionId].clear();
 
-                        processInputArcs(transition, currentPlaceId, transitionId, transitionActivated, maxIntervals);
+                        processInputArcs(transition, transitionId, transitionActivated, maxIntervals);
 
                         //If there were colors which activated the transitions, compute the intervals produced
                         if (transitionActivated)
@@ -202,6 +206,18 @@ namespace PetriEngine {
                     end = std::chrono::high_resolution_clock::now();
                 }
 
+                // The skipped transitions may have been processed before all colors reached their input places,
+                // so compute their bindings from the final colors
+                for (uint32_t transitionId = 0; transitionId < transitions.size(); ++transitionId) {
+                    if (!_considered[transitionId] || transitions[transitionId].input_arcs.empty()) continue;
+                    reduceMaxIntervals();
+                    bool transitionActivated = true;
+                    _transition_variable_maps[transitionId].clear();
+                    processInputArcs(transitions[transitionId], transitionId, transitionActivated, maxIntervals);
+                    if (!transitionActivated) _transition_variable_maps[transitionId].clear();
+                    end = std::chrono::high_resolution_clock::now();
+                }
+
                 _fixpointDone = true;
                 _fixPointCreationTime = (std::chrono::duration_cast<std::chrono::microseconds>(end - start).count())*0.000001;
             }
@@ -209,7 +225,7 @@ namespace PetriEngine {
 
         //Retreive interval colors from the input arcs restricted by the transition guard
 
-        void ForwardFixedPoint::processInputArcs(const Colored::Transition& transition, uint32_t currentPlaceId, uint32_t transitionId, bool &transitionActivated, uint32_t max_intervals) {
+        void ForwardFixedPoint::processInputArcs(const Colored::Transition& transition, uint32_t transitionId, bool &transitionActivated, uint32_t max_intervals) {
             getArcIntervals(transition, transitionActivated, max_intervals, transitionId);
 
             if (!transitionActivated) {
@@ -389,15 +405,10 @@ namespace PetriEngine {
                     }
                 }
             }
-            //If there are no variables on the arcs of a transition and it has been activated,
-            //there is no reason to consider it again. Variables on the input arcs matter also if there are
-            //none on the output arcs, as their intervals are used for the bindings of the transition
+            //If there are no variables on the output arcs of a transition and it has been activated,
+            //it cannot add more colors. Its bindings are computed again when the fixpoint is done
             if (!transitionHasVarOutArcs) {
-                std::set<const Colored::Variable *> inputVariables;
-                for (const auto& arc : transition.input_arcs) {
-                    Colored::VariableVisitor::get_variables(*arc.expr, inputVariables);
-                }
-                _considered[transition_id] = inputVariables.empty();
+                _considered[transition_id] = true;
             }
         }
     }
