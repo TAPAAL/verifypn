@@ -799,3 +799,12 @@ BOOST_AUTO_TEST_CASE(PartitioningWeightedInputVariableInSum, * utf::timeout(2)) 
         singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
     );
 }
+
+// T has a variable on its input arc only. Colors that reach P after T was first considered must still be bound to it.
+BOOST_AUTO_TEST_CASE(ColorFixpointInputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/color_fixpoint_input_variable.pnml",
+        "/models/color_fixpoint_input_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}

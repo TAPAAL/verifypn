@@ -389,10 +389,15 @@ namespace PetriEngine {
                     }
                 }
             }
-            //If there are no variables among the out arcs of a transition
-            // and it has been activated, there is no reason to cosider it again
+            //If there are no variables on the arcs of a transition and it has been activated,
+            //there is no reason to consider it again. Variables on the input arcs matter also if there are
+            //none on the output arcs, as their intervals are used for the bindings of the transition
             if (!transitionHasVarOutArcs) {
-                _considered[transition_id] = true;
+                std::set<const Colored::Variable *> inputVariables;
+                for (const auto& arc : transition.input_arcs) {
+                    Colored::VariableVisitor::get_variables(*arc.expr, inputVariables);
+                }
+                _considered[transition_id] = inputVariables.empty();
             }
         }
     }
