@@ -772,3 +772,30 @@ BOOST_AUTO_TEST_CASE(UnboundOutputVariableDiagonal, * utf::timeout(2)) {
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// 2'a needs two tokens of the same color, just as 1'a + 1'a, so the colors of the place cannot be merged.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedInputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_input_variable.pnml",
+        "/models/partitioning_weighted_input_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with a tuple.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedInputTuple, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_input_tuple.pnml",
+        "/models/partitioning_weighted_input_tuple.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with 1'W + 2'c on the arc and tokens from another transition: E, S and W must not fire it.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedInputVariableInSum, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_input_variable_in_sum.pnml",
+        "/models/partitioning_weighted_input_variable_in_sum.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}

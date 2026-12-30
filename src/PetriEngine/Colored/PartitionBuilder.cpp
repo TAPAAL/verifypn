@@ -140,8 +140,9 @@ namespace PetriEngine {
 
         //Check if a variable appears more than once on the arc, either in several terms
         //(e.g. 1'(a,b) + 1'(a,c)) or at several positions of one tuple (e.g. 1'(a,a))
+        //or if it is one of the repeated variables, which need several tokens of the same color (e.g. 2'a)
         //If the place does not have a product colortype mark the whole place as diagonal, otherwise only the positions
-        void PartitionBuilder::checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc){
+        void PartitionBuilder::checkVarOnArc(const VariableModifierMap &varModifierMap, const std::set<const Colored::Variable*> &repeatedVars, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc){
             for(const auto &varModMap : varModifierMap){
                 std::vector<uint32_t> positions;
                 for(const auto &map : varModMap.second){
@@ -149,7 +150,7 @@ namespace PetriEngine {
                         positions.push_back(position.first);
                     }
                 }
-                if(positions.size() > 1) {
+                if(positions.size() > 1 || repeatedVars.count(varModMap.first) != 0) {
                     diagonalVars.insert(varModMap.first);
                     if(_partition[placeId].getEquivalenceClasses().back().type()->productSize() == 1){
                         _partition[placeId].setDiagonal(true);
@@ -283,7 +284,8 @@ namespace PetriEngine {
 
             Colored::VariableVisitor::get_variables(*postArc->expr, postArcVars, varPositionMap, varModifierMap, true);
 
-            checkVarOnArc(varModifierMap, diagonalVars, postPlaceId, false);
+            //Tokens of the same color only matter where they are consumed, so 2'a is not special on an output arc
+            checkVarOnArc(varModifierMap, {}, diagonalVars, postPlaceId, false);
 
             if(transition.guard != nullptr){
                 Colored::VariableVisitor::get_variables(*transition.guard, guardVars);
@@ -333,7 +335,7 @@ namespace PetriEngine {
 
                 markSharedVars(preVarModifierMap, postVarModifierMap, postPlaceId, inArc.place);
                 if(checkDiagonal(inArc.place)) continue;
-                checkVarOnArc(preVarModifierMap, diagonalVars, inArc.place, true);
+                checkVarOnArc(preVarModifierMap, Colored::VariableVisitor::get_repeated_variables(*inArc.expr), diagonalVars, inArc.place, true);
                 if(checkDiagonal(inArc.place)) continue;
 
                 checkVarInGuard(preVarModifierMap, diagonalVars, inArc.place);

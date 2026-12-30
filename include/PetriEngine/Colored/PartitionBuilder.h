@@ -69,7 +69,7 @@ namespace PetriEngine {
 
                 void applyNewIntervals(const Arc &inArc, const std::vector<PetriEngine::Colored::VariableIntervalMap> &varMaps);
 
-                void checkVarOnArc(const VariableModifierMap &varModifierMap, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc);
+                void checkVarOnArc(const VariableModifierMap &varModifierMap, const std::set<const Colored::Variable*> &repeatedVars, std::set<const Colored::Variable*> &diagonalVars, uint32_t placeId, bool inputArc);
 
                 void markVarPositions(const VariableModifierMap::mapped_type &varTerms, uint32_t placeId);
 

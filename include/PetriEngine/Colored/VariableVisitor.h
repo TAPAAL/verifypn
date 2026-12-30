@@ -42,6 +42,9 @@ namespace PetriEngine {
             uint32_t _tupleIndex = 0;
             uint32_t _term = 0; // the arc term being visited
             uint32_t _terms = 0; // number of arc terms seen so far
+            uint32_t _multiplicity = 0; // multiplicity of the arc term being visited
+            uint32_t _scalar = 1; // product of the scalars around the expression being visited
+            std::set<const Colored::Variable*> _repeated; // variables in terms with a multiplicity above 1
             std::vector<const ArcExpression*> _subtracted; // visited last, so that added terms are numbered as in ArcIntervalVisitor
             std::set<const Colored::Variable*>& _variables;
             std::unordered_map<uint32_t, std::vector<const Colored::ColorExpression*>>& _tuples;
@@ -64,6 +67,7 @@ namespace PetriEngine {
             virtual void accept(const VariableExpression* e)
             {
                 _variables.insert(e->variable());
+                if(_multiplicity > 1) _repeated.insert(e->variable());
                 _varPositions[_index] = e->variable();
                 if(_tupleIndex > 0){
                     _tuples[_tupleIndex].emplace_back(e);
@@ -189,6 +193,7 @@ namespace PetriEngine {
             virtual void accept(const NumberOfExpression* no)
             {
                 _term = _terms++;
+                _multiplicity = _scalar * no->number();
                 //TODO: can there be more than one element in a number of expression?
                 for(auto& e : *no)
                 {
@@ -216,7 +221,22 @@ namespace PetriEngine {
             virtual void accept(const ScalarProductExpression* scalar)
             {
                 _index = 0;
+                const auto outerScalar = _scalar;
+                _scalar *= scalar->scalar();
                 scalar->child()->visit(*this);
+                _scalar = outerScalar;
+            }
+
+            // The variables that occur in a term with a multiplicity above 1, such as a in 2'a
+            static inline std::set<const Colored::Variable*> get_repeated_variables(const ArcExpression& e) {
+                std::set<const Colored::Variable*> variables;
+                std::unordered_map<uint32_t, std::vector<const Colored::ColorExpression*>> tuples;
+                PositionVariableMap varPositions;
+                VariableModifierMap varModifierMap;
+                VariableVisitor v(variables, varPositions, varModifierMap, tuples, true);
+                e.visit(v);
+                for(size_t i = 0; i < v._subtracted.size(); ++i) v._subtracted[i]->visit(v);
+                return std::move(v._repeated);
             }
 
             static inline void get_variables(Expression& e, std::set<const Colored::Variable*>& variables, PositionVariableMap& varPositions, VariableModifierMap& varModifierMap, std::unordered_map<uint32_t, std::vector<const Colored::ColorExpression*>>& tuples, bool includeSubtracts) {
