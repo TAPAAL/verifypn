@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<property-set xmlns="http://tapaal.net/">
+  <property>
+    <id>q</id>
+    <description>q</description>
+    <formula>
+      <exists-path>
+        <finally>
+          <integer-le>
+            <tokens-count>
+              <place>P1</place>
+            </tokens-count>
+            <integer-constant>0</integer-constant>
+          </integer-le>
+        </finally>
+      </exists-path>
+    </formula>
+  </property>
+</property-set>

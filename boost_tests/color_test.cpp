@@ -846,3 +846,12 @@ BOOST_AUTO_TEST_CASE(PartitioningSplitCoveredInterval, * utf::timeout(2)) {
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// 2'(a,E) makes the first position of P2 diagonal. E and W in P1 must stay apart, as T0 only takes E.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedTupleLateDiagonal, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_tuple_late_diagonal.pnml",
+        "/models/partitioning_weighted_tuple_late_diagonal.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
