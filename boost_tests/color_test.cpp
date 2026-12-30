@@ -687,3 +687,208 @@ BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInhibitedPlace, * utf::timeout(2)
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }
+
+// A variable after a constant term (e.g. b in 1'S + 1'b) must be matched against its own
+// term, and not against the constant.
+BOOST_AUTO_TEST_CASE(ConstantTermBeforeVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/constant_term_before_variable.pnml",
+        "/models/constant_term_before_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same bug on an output arc (1'S + 1'a) when partitioning is enabled.
+BOOST_AUTO_TEST_CASE(ConstantTermBeforeOutputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/constant_term_before_output_variable.pnml",
+        "/models/constant_term_before_output_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same bug on an output arc with a constant term on both sides of the variable. This read
+// out of bounds, so the answer varied between runs.
+BOOST_AUTO_TEST_CASE(ConstantTermBeforeVariableOutput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/constant_term_before_variable_output.pnml",
+        "/models/constant_term_before_variable_output.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A variable that only occurs in the subtracted term of an arc is not restricted by the
+// tokens in the place.
+BOOST_AUTO_TEST_CASE(VariableInSubtractedTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/variable_in_subtracted_term.pnml",
+        "/models/variable_in_subtracted_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// The terms must be numbered in the same way in all visitors when a subtraction is nested in
+// a sum, here b in (2'a - 1'a) + (2'E + 1'b).
+BOOST_AUTO_TEST_CASE(NestedSubtractionBeforeVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/nested_subtraction_before_variable.pnml",
+        "/models/nested_subtraction_before_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A variable that only occurs on an output arc, here b in (S, b), must get the colors of its own
+// tuple position.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable.pnml",
+        "/models/unbound_output_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same bug with several variables in the same position. This read out of bounds.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariablesInSum, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variables_in_sum.pnml",
+        "/models/unbound_output_variables_in_sum.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// The colors of an equivalence class are not interchangeable in a subtraction, here b in 1'b - 1'W.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableInSubtraction, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_in_subtraction.pnml",
+        "/models/unbound_output_variable_in_subtraction.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A subtraction inside a sum, here 1'a + (1'W - 1'b), may need fewer colors than its terms contain.
+BOOST_AUTO_TEST_CASE(NestedSubtractionInputArc, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/nested_subtraction_input_arc.pnml",
+        "/models/nested_subtraction_input_arc.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// An unbound variable that also occurs on an inhibitor arc needs all colors.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableInhibitor, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_inhibitor.pnml",
+        "/models/unbound_output_variable_inhibitor.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// An unbound variable on two output arcs must suit the equivalence classes of both places.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableOnTwoArcs, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_on_two_arcs.pnml",
+        "/models/unbound_output_variable_on_two_arcs.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// The successor of a representative color need not be a representative color.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableSuccessor, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_successor.pnml",
+        "/models/unbound_output_variable_successor.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// All colors are needed at a diagonal position.
+BOOST_AUTO_TEST_CASE(UnboundOutputVariableDiagonal, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/unbound_output_variable_diagonal.pnml",
+        "/models/unbound_output_variable_diagonal.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// 2'a needs two tokens of the same color, just as 1'a + 1'a, so the colors of the place cannot be merged.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedInputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_input_variable.pnml",
+        "/models/partitioning_weighted_input_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with a tuple.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedInputTuple, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_input_tuple.pnml",
+        "/models/partitioning_weighted_input_tuple.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with 1'W + 2'c on the arc and tokens from another transition: E, S and W must not fire it.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedInputVariableInSum, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_input_variable_in_sum.pnml",
+        "/models/partitioning_weighted_input_variable_in_sum.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// T has a variable on its input arc only. Colors that reach P after T was first considered must still be bound to it.
+BOOST_AUTO_TEST_CASE(ColorFixpointInputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/color_fixpoint_input_variable.pnml",
+        "/models/color_fixpoint_input_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A tuple position can become diagonal after the place has been split into classes that
+// differ in that position. The classes must then be rebuilt so that they do not overlap.
+BOOST_AUTO_TEST_CASE(PartitioningLateDiagonalOutput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_late_diagonal_output.pnml",
+        "/models/partitioning_late_diagonal_output.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same, where the position becomes diagonal because of an output arc: the place must be
+// handled again for its other transitions.
+BOOST_AUTO_TEST_CASE(PartitioningLateDiagonalRequeued, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_late_diagonal_requeued.pnml",
+        "/models/partitioning_late_diagonal_requeued.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// A guard that restricts a diagonal position may not hide that a class has to be split.
+BOOST_AUTO_TEST_CASE(PartitioningDiagonalGuard, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_diagonal_guard.pnml",
+        "/models/partitioning_diagonal_guard.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Subtracting several intervals that together cover an interval must leave nothing of it.
+BOOST_AUTO_TEST_CASE(PartitioningSplitCoveredInterval, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_split_covered_interval.pnml",
+        "/models/partitioning_split_covered_interval.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// 2'(a,E) makes the first position of P2 diagonal. E and W in P1 must stay apart, as T0 only takes E.
+BOOST_AUTO_TEST_CASE(PartitioningWeightedTupleLateDiagonal, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_weighted_tuple_late_diagonal.pnml",
+        "/models/partitioning_weighted_tuple_late_diagonal.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}

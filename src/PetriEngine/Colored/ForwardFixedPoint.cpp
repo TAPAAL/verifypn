@@ -8,6 +8,7 @@
 #include "PetriEngine/Colored/RestrictVisitor.h"
 #include "PetriEngine/Colored/OutputIntervalVisitor.h"
 
+#include <algorithm>
 #include <chrono>
 
 namespace PetriEngine {
@@ -286,6 +287,61 @@ namespace PetriEngine {
             _transition_variable_maps[tid] = std::move(newVarmaps);
         }
 
+        //The colors to consider for a variable on the output arc that is not bound by an input arc or the guard.
+        //In general these are all colors. If the variable occurs only once on the arcs, and unmodified, then the
+        //choice only matters up to the equivalence classes of the place, so one color from each interval is enough
+        Colored::interval_vector_t ForwardFixedPoint::getUnboundVarIntervals(const Colored::Transition& transition, const Colored::Arc& arc, const Colored::Variable* var) const {
+            Colored::interval_vector_t varIntervals;
+            uint32_t occurrences = 0;
+            uint32_t position = 0;
+            bool onlyClassesMatter = _partition.computed() && var->colorType->productSize() == 1;
+            for (const auto& outArc : transition.output_arcs) {
+                std::set<const Colored::Variable *> variables;
+                Colored::PositionVariableMap varPositions;
+                Colored::VariableModifierMap varModifiers;
+                Colored::VariableVisitor::get_variables(*outArc.expr, variables, varPositions, varModifiers, true);
+                const auto terms = varModifiers.find(var);
+                if (terms == varModifiers.end()) continue;
+                if (outArc.expr->is_subtraction()) onlyClassesMatter = false;
+                for (const auto& term : terms->second) {
+                    for (const auto& [pos, modifier] : term) {
+                        ++occurrences;
+                        position = pos;
+                        if (modifier != 0) onlyClassesMatter = false;
+                    }
+                }
+            }
+
+            //An inhibitor arc depends on the exact color
+            for (const auto& inhibitor : _builder.inhibitors()) {
+                if (inhibitor.expr == nullptr || &_builder.transitions()[inhibitor.transition] != &transition) continue;
+                std::set<const Colored::Variable *> variables;
+                Colored::VariableVisitor::get_variables(*inhibitor.expr, variables);
+                if (variables.count(var) != 0) onlyClassesMatter = false;
+            }
+
+            if (onlyClassesMatter && occurrences == 1) {
+                const auto& partition = _partition.partition()[arc.place];
+                if (!partition.isDiagonal() && !partition.getDiagonalTuplePositions()[position]) {
+                    std::set<uint32_t> colors;
+                    for (const auto& eqClass : partition.getEquivalenceClasses()) {
+                        for (const auto& interval : eqClass.intervals()) {
+                            colors.insert(interval[position]._lower);
+                        }
+                    }
+                    for (auto color : colors) {
+                        interval_t interval;
+                        interval.addRange(color, color);
+                        varIntervals.addInterval(interval);
+                    }
+                    return varIntervals;
+                }
+            }
+
+            varIntervals.addInterval(var->colorType->getFullInterval());
+            return varIntervals;
+        }
+
         void ForwardFixedPoint::processOutputArcs(const Colored::Transition& transition, size_t transition_id) {
             bool transitionHasVarOutArcs = false;
             for (const auto& arc : transition.output_arcs) {
@@ -302,45 +358,14 @@ namespace PetriEngine {
                     transitionHasVarOutArcs = true;
                 }
 
+                //Variables that were not found on an input arc or in the guard are unbound
+                for (auto* var : variables) {
+                    auto& varMaps = _transition_variable_maps[transition_id];
+                    if (std::all_of(varMaps.begin(), varMaps.end(), [var](const auto& varMap) { return varMap.count(var) != 0; })) continue;
 
-
-                //Apply partitioning to unbound outgoing variables such that
-                // bindings are only created for colors used in the rest of the net
-                if (_partition.computed() && !_partition.partition()[arc.place].isDiagonal()) {
-                    int i = 0;
-                    for (auto* outVar : variables) {
-                        for (auto& varMap : _transition_variable_maps[transition_id]) {
-                            if (varMap.count(outVar) == 0) {
-                                Colored::interval_vector_t varIntervalTuple;
-                                for (const auto& EqClass : _partition.partition()[arc.place].getEquivalenceClasses()) {
-                                    interval_t ci;
-                                    // TODO: this looks odd. Why are we only using the last of the intervals?
-                                    auto canonical = EqClass.intervals().back().getCanonicalInterval();
-                                    for(size_t n = 0; n < outVar->colorType->productSize(); ++n)
-                                    {
-                                        ci.addRange(canonical[i + n]);
-                                    }
-                                    varIntervalTuple.addInterval(ci);
-                                }
-                                assert(outVar->colorType->productSize() == varIntervalTuple.size());
-                                varIntervalTuple.simplify();
-                                varMap[outVar] = std::move(varIntervalTuple);
-                            }
-                        }
-                        i += outVar->colorType->productSize();
-                    }
-                } else {
-                    // Else if partitioning was not computed or diagonal
-                    // and there is a varaible which was not found on an input arc or in the guard,
-                    // we give it the full interval
-                    for (auto* var : variables) {
-                        for (auto& varmap : _transition_variable_maps[transition_id]) {
-                            if (varmap.count(var) == 0) {
-                                Colored::interval_vector_t intervalTuple;
-                                intervalTuple.addInterval(var->colorType->getFullInterval());
-                                varmap[var] = std::move(intervalTuple);
-                            }
-                        }
+                    const auto varIntervals = getUnboundVarIntervals(transition, arc, var);
+                    for (auto& varMap : varMaps) {
+                        varMap.emplace(var, varIntervals);
                     }
                 }
 
@@ -364,10 +389,15 @@ namespace PetriEngine {
                     }
                 }
             }
-            //If there are no variables among the out arcs of a transition
-            // and it has been activated, there is no reason to cosider it again
+            //If there are no variables on the arcs of a transition and it has been activated,
+            //there is no reason to consider it again. Variables on the input arcs matter also if there are
+            //none on the output arcs, as their intervals are used for the bindings of the transition
             if (!transitionHasVarOutArcs) {
-                _considered[transition_id] = true;
+                std::set<const Colored::Variable *> inputVariables;
+                for (const auto& arc : transition.input_arcs) {
+                    Colored::VariableVisitor::get_variables(*arc.expr, inputVariables);
+                }
+                _considered[transition_id] = inputVariables.empty();
             }
         }
     }

@@ -18,6 +18,8 @@
 
 #include "PetriEngine/Colored/IntervalGenerator.h"
 
+#include <algorithm>
+
 namespace PetriEngine {
     namespace Colored {
 
@@ -93,8 +95,8 @@ namespace PetriEngine {
 
                 getArcVarIntervals(varIntervals, pair.second[tuplePos], interval, varColorTypes);
 
-                if (arcIntervals._intervalTupleVec.size() > 1 && pair.second[tuplePos].empty()) {
-                    //The variable is not on this side of the add expression, so we add a full interval to compare against for the other side
+                if (pair.second[tuplePos].empty()) {
+                    //The variable is not in this term of the arc expression, so the term does not restrict it
                     varIntervals.addInterval(pair.first->colorType->getFullInterval());
                 }
 
@@ -136,8 +138,8 @@ namespace PetriEngine {
                     assert(pair.second.size() > tuplePos);
                     getArcVarIntervals(varIntervals, pair.second[tuplePos], interval, varColorTypes);
 
-                    if(arcIntervals._intervalTupleVec.size() > 1 && pair.second[tuplePos].empty()){
-                        //The variable is not on this side of the add expression, so we add a full interval to compare against for the other side
+                    if(pair.second[tuplePos].empty()){
+                        //The variable is not in this term of the arc expression, so the term does not restrict it
                         varIntervals.addInterval(pair.first->colorType->getFullInterval());
                     } else if(varIntervals.size() < 1){
                         //If any varinterval ends up empty then we were unable to use this arc interval
@@ -163,6 +165,12 @@ namespace PetriEngine {
             for(auto& placeArcInterval : placeArcIntervals){
                 for(uint32_t j = 0; j < placeArcInterval.second._intervalTupleVec.size(); j++){
                     uint32_t intervalTupleSize = placeArcInterval.second._intervalTupleVec[j].size();
+                    //The intervals only restrict the variables of this term. If it has none, it is enough to know that there
+                    //is an interval, and using all of them would only give copies of the same variable maps
+                    const auto& varModifiers = placeArcInterval.second._varIndexModMap;
+                    if(std::all_of(varModifiers.begin(), varModifiers.end(), [j](const auto& pair) { return pair.second[j].empty(); })){
+                        intervalTupleSize = std::min(intervalTupleSize, 1u);
+                    }
                     //If we have not found intervals for any place yet, we fill the intervals from this place
                     //Else we restrict the intervals we already found to only keep those that can also be matched in this place
                     if(variableMaps.empty()){

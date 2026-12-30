@@ -1,0 +1,148 @@
+<?xml version="1.0"?>
+<pnml xmlns="http://www.pnml.org/version-2009/grammar/pnml">
+  <net id="n" type="http://www.pnml.org/version-2009/grammar/symmetricnet">
+    <declaration>
+      <structure>
+        <declarations>
+          <namedsort id="dot" name="dot">
+            <dot/>
+          </namedsort>
+          <namedsort id="Dir" name="Dir">
+            <cyclicenumeration>
+              <feconstant id="E" name="E"/>
+              <feconstant id="W" name="W"/>
+              <feconstant id="S" name="S"/>
+            </cyclicenumeration>
+          </namedsort>
+          <variabledecl id="b" name="b">
+            <usersort declaration="Dir"/>
+          </variabledecl>
+        </declarations>
+      </structure>
+    </declaration>
+    <page id="pg">
+      <place id="P">
+        <name>
+          <text>P</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="dot"/>
+          </structure>
+        </type>
+        <hlinitialMarking>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="dot"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinitialMarking>
+      </place>
+      <place id="Q">
+        <name>
+          <text>Q</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="Dir"/>
+          </structure>
+        </type>
+      </place>
+      <place id="Goal">
+        <name>
+          <text>Goal</text>
+        </name>
+        <type>
+          <structure>
+            <usersort declaration="dot"/>
+          </structure>
+        </type>
+      </place>
+      <transition id="T">
+        <name>
+          <text>T</text>
+        </name>
+      </transition>
+      <transition id="U">
+        <name>
+          <text>U</text>
+        </name>
+      </transition>
+      <arc id="a0" source="P" target="T">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="dot"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a1" source="T" target="Q">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <successor>
+                  <subterm>
+                    <variable refvariable="b"/>
+                  </subterm>
+                </successor>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a2" source="Q" target="U">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="E"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+      <arc id="a3" source="U" target="Goal">
+        <hlinscription>
+          <structure>
+            <numberof>
+              <subterm>
+                <numberconstant value="1">
+                  <positive/>
+                </numberconstant>
+              </subterm>
+              <subterm>
+                <useroperator declaration="dot"/>
+              </subterm>
+            </numberof>
+          </structure>
+        </hlinscription>
+      </arc>
+    </page>
+  </net>
+</pnml>
