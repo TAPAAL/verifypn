@@ -45,6 +45,7 @@ namespace PetriEngine {
             //transition id to vector of vectors of variables, where variable in vector are symmetric
             SymVarMap _symmetric_var_map;
             PartitionBuilder& _partition;
+            bool occursOnInhibitorArc(uint32_t transitionId, const std::set<const Colored::Variable*> &variables) const;
             void checkSymmetricVarsInArcs(const Colored::Transition &transition, const Colored::Arc &inArc, const std::set<const Colored::Variable*> &inArcVars, bool &isEligible) const;
             void checkSymmetricVarsOutArcs(const Colored::Transition &transition, const std::set<const Colored::Variable*> &inArcVars, bool &isEligible) const;
             void default_init();
