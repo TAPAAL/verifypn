@@ -855,3 +855,12 @@ BOOST_AUTO_TEST_CASE(PartitioningWeightedTupleLateDiagonal, * utf::timeout(2)) {
         singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
     );
 }
+
+// 2*(1'a) needs two tokens of the same color, just as 2'a.
+BOOST_AUTO_TEST_CASE(PartitioningScalarProductInputVariable, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_scalar_product_input_variable.pnml",
+        "/models/partitioning_scalar_product_input_variable.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
