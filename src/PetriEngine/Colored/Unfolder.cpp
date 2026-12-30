@@ -106,12 +106,12 @@ namespace PetriEngine {
                 if (place.marking.size() > usedTokens || !any) {
                     auto name = std::make_shared<const_string>(*place.name + "_orphan");
                     ptBuilder.addPlace(name, place.marking.size() - usedTokens, place._x, place._y);
-                    _ptplacenames[place.name][std::numeric_limits<uint32_t>::max()] = std::move(name);
+                    _ptplacenames[place.name][std::numeric_limits<uint64_t>::max()] = std::move(name);
                 }
             }
         }
 
-        void Unfolder::unfoldPlace(PetriNetBuilder& ptBuilder, const Colored::Place* place, const PetriEngine::Colored::Color *color, uint32_t placeId, uint32_t id) {
+        void Unfolder::unfoldPlace(PetriNetBuilder& ptBuilder, const Colored::Place* place, const PetriEngine::Colored::Color *color, uint32_t placeId, uint64_t id) {
             size_t tokenSize = 0;
             if (!_partition.computed() || _partition.partition()[placeId].isDiagonal()) {
                 tokenSize = place->marking[color];
@@ -278,7 +278,7 @@ namespace PetriEngine {
                 }
 
                 shadowWeight += color.second;
-                uint32_t id;
+                uint64_t id;
                 if (!_partition.computed() || _partition.partition()[arc.place].isDiagonal()) {
                     id = newColor->getId();
                 } else {

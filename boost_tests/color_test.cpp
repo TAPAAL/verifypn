@@ -592,6 +592,34 @@ BOOST_AUTO_TEST_CASE(SubtractionErrorUnfoldingNonEmptyMarking, * utf::timeout(2)
     );
 }
 
+// Tokens of different equivalence classes must not end up in the same unfolded place,
+// here (W, W) and (S, W), which T needs one of each
+BOOST_AUTO_TEST_CASE(PartitioningCollidingPlaceIds, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_colliding_place_ids.pnml",
+        "/models/partitioning_colliding_place_ids.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Same bug, where T2 could take a token of another color that T produced
+BOOST_AUTO_TEST_CASE(PartitioningCollidingPlaceIdsOutput, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_colliding_place_ids_output.pnml",
+        "/models/partitioning_colliding_place_ids_output.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// The class must be part of the id, as overlapping classes can have the same first color
+BOOST_AUTO_TEST_CASE(PartitioningOverlappingClasses, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_overlapping_classes.pnml",
+        "/models/partitioning_overlapping_classes.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
 // Launchpad bug #2193245: a variable occurring at several positions of one tuple
 // on an arc (e.g. 1'(a, a)) must make those positions diagonal in the partition.
 BOOST_AUTO_TEST_CASE(PartitioningRepeatedVariableInTuple, * utf::timeout(2)) {
@@ -658,6 +686,45 @@ BOOST_AUTO_TEST_CASE(SymmetricVariablesInhibitorArc, * utf::timeout(2)) {
     runReachabilityMatrixTest(
         "/models/symmetric_variables_inhibitor_arc.pnml",
         "/models/symmetric_variables_inhibitor_arc.xml",
+        singleQueryExpect(Reachability::ResultPrinter::Satisfied)
+    );
+}
+
+// Launchpad bug #2193385: a variable in a term of an arc other than the last one
+// (e.g. a in 1'(a, E) + 1'(b, S)) that is shared with another input arc must be
+// diagonal in both places.
+BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_shared_variable_in_first_term.pnml",
+        "/models/partitioning_shared_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with the multi-term arc being an output arc to a diagonal place.
+BOOST_AUTO_TEST_CASE(PartitioningOutputVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_output_variable_in_first_term.pnml",
+        "/models/partitioning_output_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// Same bug, with the variable being compared to another one in the guard.
+BOOST_AUTO_TEST_CASE(PartitioningGuardVariableInFirstTerm, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_guard_variable_in_first_term.pnml",
+        "/models/partitioning_guard_variable_in_first_term.xml",
+        singleQueryExpect(Reachability::ResultPrinter::NotSatisfied)
+    );
+}
+
+// A variable shared with an input place that is diagonal from the start (here because
+// of an inhibitor arc) must still be diagonal in the other input places.
+BOOST_AUTO_TEST_CASE(PartitioningSharedVariableInhibitedPlace, * utf::timeout(2)) {
+    runReachabilityMatrixTest(
+        "/models/partitioning_shared_variable_inhibited_place.pnml",
+        "/models/partitioning_shared_variable_inhibited_place.xml",
         singleQueryExpect(Reachability::ResultPrinter::Satisfied)
     );
 }

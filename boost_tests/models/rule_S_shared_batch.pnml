@@ -1,0 +1,127 @@
+<?xml version="1.0"?>
+<pnml xmlns="http://www.pnml.org/version-2009/grammar/pnml">
+  <net id="rule_S_shared_batch" type="http://www.pnml.org/version-2009/grammar/ptnet">
+    <page id="page0">
+      <place id="P">
+        <name>
+          <text>P</text>
+        </name>
+        <initialMarking>
+          <text>1</text>
+        </initialMarking>
+      </place>
+      <place id="B">
+        <name>
+          <text>B</text>
+        </name>
+        <initialMarking>
+          <text>0</text>
+        </initialMarking>
+      </place>
+      <place id="X">
+        <name>
+          <text>X</text>
+        </name>
+        <initialMarking>
+          <text>0</text>
+        </initialMarking>
+      </place>
+      <place id="Y">
+        <name>
+          <text>Y</text>
+        </name>
+        <initialMarking>
+          <text>0</text>
+        </initialMarking>
+      </place>
+      <place id="Goal">
+        <name>
+          <text>Goal</text>
+        </name>
+        <initialMarking>
+          <text>0</text>
+        </initialMarking>
+      </place>
+      <transition id="T1">
+        <name>
+          <text>T1</text>
+        </name>
+      </transition>
+      <transition id="T2">
+        <name>
+          <text>T2</text>
+        </name>
+      </transition>
+      <transition id="C1">
+        <name>
+          <text>C1</text>
+        </name>
+      </transition>
+      <transition id="C2">
+        <name>
+          <text>C2</text>
+        </name>
+      </transition>
+      <transition id="J">
+        <name>
+          <text>J</text>
+        </name>
+      </transition>
+      <arc id="a0" source="P" target="T1">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a1" source="T1" target="B">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a2" source="P" target="T2">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a3" source="T2" target="B">
+        <inscription>
+          <text>2</text>
+        </inscription>
+      </arc>
+      <arc id="a4" source="B" target="C1">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a5" source="C1" target="X">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a6" source="B" target="C2">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a7" source="C2" target="Y">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a8" source="X" target="J">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a9" source="Y" target="J">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+      <arc id="a10" source="J" target="Goal">
+        <inscription>
+          <text>1</text>
+        </inscription>
+      </arc>
+    </page>
+  </net>
+</pnml>
