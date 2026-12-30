@@ -78,6 +78,8 @@ namespace PetriEngine::Colored::Reduction {
         auto &place = red.places()[p];
         const auto &in = red.getInArc(p, transition);
         uint32_t inWeight = red.getInArc(p, transition)->expr->weight();
+        // The weight of a subtraction such as 1'x - 1'y is 0, although it can consume tokens
+        if (inWeight == 0) return false;
         if (!place._pre.empty() && inWeight != 1) return false;
         if (place.marking.distinctSize() > 1 && inWeight != 1) return false;
         if ((place.marking.size() % inWeight) != 0) return false;
